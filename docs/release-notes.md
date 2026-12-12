@@ -39,6 +39,12 @@ All notable changes to the launcher are recorded here. The format follows
   instead of being truncated away.
 - A failure to read the host's font folders is reported on standard error,
   and a launcher with no usable font says so and exits non-zero.
+- The release manifest builds: `alire.release.toml` now depends on hostkit,
+  messages and i18n and carries the post-build actions that bundle
+  `share/i18n`, and the project files no longer import messages by a sibling
+  path. `tools/bin/release_check` reads the dependencies, pins, metadata and
+  actions from `alire.toml` and requires `alire.release.toml` to match them,
+  rather than checking a fixed list, and CI now runs it.
 - CI runs the release check and the `--smoke` render gate on all three hosts
   (lavapipe software Vulkan, set up as files sets it up).
 

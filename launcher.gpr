@@ -1,5 +1,4 @@
 with "config/launcher_config.gpr";
-with "../messages/messages.gpr";
 project Launcher is
 
    case Launcher_Config.Alire_Host_OS is

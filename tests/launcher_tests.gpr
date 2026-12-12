@@ -1,5 +1,4 @@
 with "config/launcher_tests_config.gpr";
-with "../../messages/messages.gpr";
 project Launcher_Tests is
 
    --  Compile the launcher's own sources alongside the tests (excluding the GUI

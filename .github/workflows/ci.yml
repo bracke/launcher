@@ -315,6 +315,19 @@ jobs:
             ./bin/launcher_release_check
           fi
 
+      # The publishability check (tools/release_check): alire.release.toml in
+      # step with alire.toml -- metadata, every dependency, the i18n post-build
+      # actions -- and no project file importing a sibling by path. It reads
+      # only the tree, so one host is enough; Linux runs it (macos-latest
+      # rewrites the 15.2.1 pins it also checks).
+      - name: Run the publishability check (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        working-directory: launcher/tools
+        run: |
+          alr --non-interactive build
+          ./bin/release_check
+
       # The render gate, as files runs its live smoke: the whole GLFW + Vulkan
       # path under Xvfb with Mesa's lavapipe software Vulkan, and the frame
       # read back and checked for the search box, the rows, the icon gutter and
