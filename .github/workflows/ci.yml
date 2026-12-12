@@ -16,7 +16,9 @@ jobs:
   build-and-test:
     name: build-and-test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    # 120: Homebrew has no Intel bottles for cmake or openssl@3 any more, so the
+    # macos-15-intel job compiles them (about 40 minutes) before it builds.
+    timeout-minutes: 120
     env:
       ALIRE_NONINTERACTIVE: "true"
     strategy:
