@@ -5,8 +5,8 @@ with Guikit.Shared_Bytes;
 
 --  Application-icon loading for the launcher: resolve a freedesktop `.desktop`
 --  Icon= value (an icon name or an absolute path) to a file in the user's icon
---  theme (Guikit.Icon_Themes), and decode it (PNG/SVG/XPM, through gdk_pixbuf)
---  into an RGBA pixel buffer scaled to a square size. The buffer is in the
+--  theme (Guikit.Icon_Themes), and decode it (PNG/SVG/XPM and the rest, in Ada,
+--  through imagelib) into an RGBA pixel buffer fitted to a square size. The buffer is in the
 --  layout the guikit icon atlas expects (row-major RGBA, 4 bytes/pixel).
 package Launcher.Icons is
 

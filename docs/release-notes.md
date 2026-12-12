@@ -5,6 +5,10 @@ All notable changes to the launcher are recorded here. The format follows
 
 ## [Unreleased]
 
+- Icons are decoded in Ada by the sibling crate `imagelib` (PNG, SVG and
+  SVGZ, XPM, and more) instead of the system gdk-pixbuf library, which the
+  launcher no longer links: nothing beyond Vulkan has to be installed to build
+  or run it.
 - Desktop entries are read as the Desktop Entry Specification has them:
   string escapes (`\s` `\n` `\t` `\r` `\\`) decoded, `Exec` split into an
   argument vector by its own quoting rules and started by that vector (no

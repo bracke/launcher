@@ -212,9 +212,12 @@ procedure Release_Check is
       Compare ("dependency", Dev.Dependencies, Rel.Dependencies);
       Compare ("action", Dev.Actions, Rel.Actions, Show_Value => False);
 
-      --  Each pin of the development manifest is the sibling checkout of a crate
-      --  it depends on, and that dependency is the published crate, unconstrained,
+      --  Each pin of the development manifest is the sibling checkout of a crate,
+      --  and a pinned crate it depends on is the published crate, unconstrained,
       --  in the release manifest -- which Require_No_Local_Pins keeps pin-free.
+      --  A pin of a crate it does not depend on is a dependency's dependency
+      --  (imagelib's zlib): Alire takes pins from the root only, so the root
+      --  pins it too, and the published crate reaches it through imagelib.
       for C in Dev.Pins.Iterate loop
          declare
             Crate    : constant String := String_Maps.Key (C);
@@ -223,9 +226,8 @@ procedure Release_Check is
             if String_Maps.Element (C) /= Expected then
                Mismatch ("alire.toml pins " & Crate & " to " & String_Maps.Element (C) & ", not " & Expected);
             end if;
-            if not Dev.Dependencies.Contains (Crate) then
-               Mismatch ("alire.toml pins " & Crate & " but does not depend on it");
-            elsif Rel.Dependencies.Contains (Crate) and then Rel.Dependencies.Element (Crate) /= """*""" then
+            if Dev.Dependencies.Contains (Crate)
+              and then Rel.Dependencies.Contains (Crate) and then Rel.Dependencies.Element (Crate) /= """*""" then
                Mismatch ("alire.release.toml constrains the pinned crate " & Crate & " to "
                          & Rel.Dependencies.Element (Crate) & ", not ""*""");
             end if;

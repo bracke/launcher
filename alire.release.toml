@@ -37,6 +37,9 @@ i18n = "*"
 textrender = "*"
 
 [[depends-on]]
+imagelib = "*"
+
+[[depends-on]]
 df_vulkan = "~0.1.0"
 
 [[depends-on]]

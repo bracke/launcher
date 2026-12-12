@@ -27,7 +27,7 @@ the specification -- escapes, `Exec` quoting and field codes, `TryExec`,
 Menu on Windows and the `.app` bundles on macOS (see "Windows and macOS" below),
 each started by argument vector or by the host, never through a shell), decoding their icons
 (`Launcher.Icons`: found in the user's icon theme by `Guikit.Icon_Themes`,
-decoded via gdk_pixbuf), the model + state (`Launcher.Model`),
+decoded in Ada by the sibling crate `imagelib`), the model + state (`Launcher.Model`),
 launch counts that float your most-used applications up (`Launcher.Usage`),
 font discovery (`Launcher.Fonts`), the message catalogue (`Launcher.Messages`),
 the command line (`Launcher.Options`), the search's Unicode case folding
@@ -83,9 +83,9 @@ bin/launcher --smoke      # render a few frames, verify via framebuffer readback
 list, reads back the framebuffer, and confirms the window, search box, results and
 the icon gutter each hold ink, exiting non-zero if not.
 
-Requires sibling checkouts of `../guikit` and `../textrender`, a Vulkan driver and
-a display, plus the system `gdk-pixbuf-2.0` library (icon loading) — files links
-the same library.
+Requires sibling checkouts of the crates `alire.toml` pins (`../guikit`,
+`../imagelib` and the rest), a Vulkan driver and a display. Icons are decoded in
+Ada by `imagelib` (PNG, SVG, XPM and more), so no image library is linked.
 
 ## License
 

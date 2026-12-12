@@ -82,6 +82,11 @@ jobs:
           clone_at guikit 4301e7038c76e0244a091db9e55df1e17ea4fbcf
           clone_at hostkit b3943559fd6045659d4799488abd24d563b2b77a
           clone_at zlib e2a66961dc1ebb9d90433160a43f78f52f8db9e1
+          # imagelib decodes the icons (PNG, SVG, XPM...) in Ada; jpeglib and
+          # giflib are its codecs for those two formats.
+          clone_at imagelib IMAGELIB_COMMIT
+          clone_at jpeglib d019113376aa64f097d3f622a741054d63645d7f
+          clone_at giflib 7dd79761a619c719c89c622e2d913cd95ddd8231
           clone_at cryptolib 2e5c415f65fd49c2a496c97813740fa9b83e02fa
           clone_at regexp f660333a314f3c610bb255478ac86656e2fd0c4c
           clone_at httpclient 4a6847ee9ba01888d945bb77274cbf5bb536cd13
@@ -134,8 +139,6 @@ jobs:
           # them everything compiles and the link then fails on -lXxf86vm.
           sudo apt-get install -y --no-install-recommends \
             libvulkan-dev \
-            libgdk-pixbuf-2.0-dev \
-            libglib2.0-dev \
             mesa-vulkan-drivers \
             xvfb \
             fonts-dejavu-core \
@@ -153,9 +156,9 @@ jobs:
       - name: Install system libraries (macOS)
         if: runner.os == 'macOS'
         run: |
-          # Use the runner image's coherent Homebrew snapshot, as files does. A
-          # brew update moved gdk-pixbuf onto openssl@4, which has no Intel bottle,
-          # and building it from source ran past the job timeout.
+          # Use the runner image's coherent Homebrew snapshot, as files does: a
+          # brew update can move a formula onto a dependency with no Intel bottle,
+          # and building that from source runs past the job timeout.
           export HOMEBREW_NO_AUTO_UPDATE=1
           # The Intel image can keep a dangling openssl@1.1 link that makes an
           # otherwise successful openssl upgrade report failure.
@@ -164,10 +167,10 @@ jobs:
              [[ "$(readlink /usr/local/bin/openssl)" == *openssl@1.1* ]]; then
             unlink /usr/local/bin/openssl
           fi
-          # MoltenVK provides the Vulkan loader/ICD on macOS; gdk-pixbuf pulls in
-          # glib, which the test binary's linker switches name.
+          # MoltenVK provides the Vulkan loader/ICD on macOS. Icons are decoded in
+          # Ada by imagelib, so no image library is installed.
           # openssl@3: httpclient's TLS bridge (i18n's download_tzdb links it).
-          brew install vulkan-headers vulkan-loader molten-vk glfw gdk-pixbuf openssl@3
+          brew install vulkan-headers vulkan-loader molten-vk glfw openssl@3
 
           # Homebrew on the x86_64 runner installs under /usr/local, which is not on
           # the linker's default search path; openssl@3 is keg-only, so add its lib
@@ -195,8 +198,6 @@ jobs:
 
           # openssl: httpclient's TLS bridge (i18n's download_tzdb links it).
           packages="mingw-w64-x86_64-vulkan-loader
-                    mingw-w64-x86_64-glib2
-                    mingw-w64-x86_64-gdk-pixbuf2
                     mingw-w64-ucrt-x86_64-glfw
                     mingw-w64-x86_64-openssl"
 

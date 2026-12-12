@@ -38,6 +38,17 @@ textrender = "*"
 [[pins]]
 textrender = { path = "../textrender" }
 
+# Icons are decoded in Ada (PNG, SVG, XPM...) by imagelib. Its own sibling
+# crates are pinned here too: Alire takes pins from the root only.
+[[depends-on]]
+imagelib = "*"
+
+[[pins]]
+imagelib = { path = "../imagelib" }
+zlib = { path = "../zlib" }
+jpeglib = { path = "../jpeglib" }
+giflib = { path = "../giflib" }
+
 [[depends-on]]
 df_vulkan = "~0.1.0"
 

@@ -86,6 +86,13 @@ package body Launcher_Suite.Icons is
       Launcher.Icons.Take_Loaded (Index, Icon, Taken);
       Assert (not Taken, "and nothing more");
       Ada.Directories.Delete_File (Path);
+   exception
+      when others =>
+         --  A failed assertion must not leave the fixture behind.
+         if Ada.Directories.Exists (Path) then
+            Ada.Directories.Delete_File (Path);
+         end if;
+         raise;
    end Test_Background_Loading;
 
    procedure Test_Idle_Loader (T : in out AUnit.Test_Cases.Test_Case'Class) is
