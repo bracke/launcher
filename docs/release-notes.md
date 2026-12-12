@@ -14,7 +14,7 @@ All notable changes to the launcher are recorded here. The format follows
   not listed when its way of taking a command is unknown) and `Path=` honoured,
   and subfolders of `applications/` scanned under their desktop-file ids
   (`kde/konsole.desktop` is `kde-konsole.desktop`). The folders come from
-  `Hostkit.Fs.Application_Data_Directories`.
+  `Hostkit.Desktop_Entries.Application_Folders`.
 - Launch counts are kept per application id (desktop-file id, Start Menu
   place, bundle path), not per display name, so two applications called
   "Terminal" no longer share one; counts from the old name-keyed file carry
@@ -58,10 +58,30 @@ All notable changes to the launcher are recorded here. The format follows
   of the time it took; dismissing the launcher stops the decoding.
 - CI runs the release check and the `--smoke` render gate on all three hosts
   (lavapipe software Vulkan, set up as files sets it up).
+- Keys as files has them, through guikit (`Command_Palette.Handle_Key`):
+  Page Up/Down page the list, Left/Right step it, Ctrl+Backspace deletes a
+  word, and Ctrl+V / Shift+Insert paste the clipboard's first line into the
+  query. A key with a modifier no longer acts as the bare key.
+- Search folds case in every script (`Guikit.Unicode_Folding` over i18n's
+  NFC, as files' does): a Cyrillic or Greek query matches regardless of case,
+  and a name stored decomposed matches the composed letters typed.
+- A launch that fails is said in the window ("Could not start Firefox") and
+  on standard error, instead of nothing happening; the next key clears it.
+- The launcher closes when it loses the keyboard after having had it, as by
+  Escape.
+- Drawn at the display's scale (`Guikit.Display_Scale`, files' rule): rows and
+  text are made at 2x on a Retina or scaled Wayland display rather than
+  stretched, and on a Windows or X11 display at 150% the window opens larger
+  by that much.
+- `--help` and `--version`; an unknown argument, or a second one, is refused
+  with a pointer to `--help` and a non-zero exit instead of opening the
+  window.
+- Launch counts from two launchers open at once are both kept: the file is
+  re-read and written under a lock (`Hostkit.Locks`). An id holding a tab, a
+  line end or `%` is stored percent-encoded, so it cannot split its line.
 
 - Initial launcher: a keyboard-driven application launcher built on the guikit
   toolkit. Fuzzy-filter installed XDG applications, navigate with the arrow keys,
   launch with Enter, quit with Escape.
 - Reuses `Guikit.Palette` (search), `Guikit.Layout`, `Guikit.Widgets`,
   `Guikit.Text` and `Guikit.Vulkan`.
-- Planned: locale support (translated UI strings via i18n).

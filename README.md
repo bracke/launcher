@@ -30,7 +30,8 @@ each started by argument vector or by the host, never through a shell), decoding
 decoded via gdk_pixbuf), the model + state (`Launcher.Model`),
 launch counts that float your most-used applications up (`Launcher.Usage`),
 font discovery (`Launcher.Fonts`), the message catalogue (`Launcher.Messages`),
-and the window + main loop (`Launcher.Main`).
+the command line (`Launcher.Options`), the search's Unicode case folding
+(`Launcher.Folding`), and the window + main loop (`Launcher.Main`).
 
 ## Windows and macOS
 
