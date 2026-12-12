@@ -10,7 +10,7 @@ with Guikit.Shared_Bytes;
 
 with Launcher.Icons;
 
---  Decodes a real PNG through gdk_pixbuf on the loader task, so the test
+--  Decodes a real PNG through imagelib on the loader task, so the test
 --  covers the hand-over between the tasks and not just the queue.
 package body Launcher_Suite.Icons is
 
