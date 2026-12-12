@@ -51,6 +51,11 @@ All notable changes to the launcher are recorded here. The format follows
   exported icons are found -- by the theme's own index.theme sizes, then
   unthemed pixmaps. Each folder is listed once instead of probing a few
   hundred candidate paths per application, which also made `--list` faster.
+- The window no longer waits for the icons: they are found and decoded on a
+  background task, most-used first, while the window and Vulkan come up, and
+  each appears in its row as it arrives (`Guikit.Command_Palette.Set_Icon`,
+  which keeps the query and selection). The list is ready in about a sixth
+  of the time it took; dismissing the launcher stops the decoding.
 - CI runs the release check and the `--smoke` render gate on all three hosts
   (lavapipe software Vulkan, set up as files sets it up).
 

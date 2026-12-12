@@ -2,8 +2,6 @@ with Ada.Characters.Handling;
 with Ada.Containers.Vectors;
 with Ada.Strings.Unbounded;
 
-with Guikit.Icon_Themes;
-
 package body Launcher.Model is
    use Ada.Strings.Unbounded;
 
@@ -65,15 +63,42 @@ package body Launcher.Model is
       Applications.Application_Vectors.Move (Target => M.Apps, Source => Sorted);
 
       M.Icons.Clear;
-      declare
-         Themes : Guikit.Icon_Themes.Resolver;
-      begin
-         Launcher.Icons.Open_Themes (Themes);
-         for A of M.Apps loop
-            M.Icons.Append (Launcher.Icons.Load (Themes, To_String (A.Icon), Icon_Pixel_Size));
-         end loop;
-      end;
+      M.Icons.Append ((Width => 0, Height => 0, Pixels => <>), M.Apps.Length);
    end Load;
+
+   procedure Start_Icon_Loading (M : State) is
+      Requests : Launcher.Icons.Request_Vectors.Vector;
+   begin
+      for I in M.Apps.First_Index .. M.Apps.Last_Index loop
+         if M.Apps (I).Icon /= Null_Unbounded_String then
+            Requests.Append (Launcher.Icons.Icon_Request'(Index => I, Icon => M.Apps (I).Icon));
+         end if;
+      end loop;
+      Launcher.Icons.Start_Loading (Requests, Icon_Pixel_Size);
+   end Start_Icon_Loading;
+
+   procedure Take_Loaded_Icons
+     (M       : in out State;
+      Palette : in out Guikit.Command_Palette.Palette;
+      Changed : out Boolean)
+   is
+      Index : Positive;
+      Icon  : Launcher.Icons.Loaded_Icon;
+      Taken : Boolean;
+   begin
+      Changed := False;
+      loop
+         Launcher.Icons.Take_Loaded (Index, Icon, Taken);
+         exit when not Taken;
+         if Index <= Natural (M.Icons.Length) then
+            M.Icons.Replace_Element (Index, Icon);
+            --  A command's Id is its application's index (Commands).
+            Guikit.Command_Palette.Set_Icon
+              (Palette, Index, (Width => Icon.Width, Height => Icon.Height, Pixels => Icon.Pixels));
+            Changed := True;
+         end if;
+      end loop;
+   end Take_Loaded_Icons;
 
    function Commands (M : State) return Guikit.Command_Palette.Command_Vectors.Vector is
       Result : Guikit.Command_Palette.Command_Vectors.Vector;

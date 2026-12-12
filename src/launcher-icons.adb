@@ -115,4 +115,143 @@ package body Launcher.Icons is
       return Load_Pixbuf (Path, Size);
    end Load;
 
+   package Loaded_Pairs is
+      type Pair is record
+         Index : Positive;
+         Icon  : Loaded_Icon;
+      end record;
+      package Pair_Vectors is new Ada.Containers.Vectors (Positive, Pair);
+   end Loaded_Pairs;
+
+   --  What the worker hands over, and whether it is running or told to stop.
+   --  The pixels cross between the tasks in Guikit.Shared_Bytes buffers,
+   --  whose counts are atomic.
+   protected Results is
+      procedure Begin_Run;
+      procedure Put (Index : Positive; Icon : Loaded_Icon);
+      procedure Take (Index : out Positive; Icon : out Loaded_Icon; Taken : out Boolean);
+      procedure Request_Stop;
+      function Stopping return Boolean;
+      procedure End_Run;
+      entry Wait_Finished;
+   private
+      Queue    : Loaded_Pairs.Pair_Vectors.Vector;
+      Stop     : Boolean := False;
+      --  True while no run is going on: nothing to wait for.
+      Finished : Boolean := True;
+   end Results;
+
+   protected body Results is
+      procedure Begin_Run is
+      begin
+         Queue.Clear;
+         Stop := False;
+         Finished := False;
+      end Begin_Run;
+
+      procedure Put (Index : Positive; Icon : Loaded_Icon) is
+      begin
+         Queue.Append (Loaded_Pairs.Pair'(Index => Index, Icon => Icon));
+      end Put;
+
+      procedure Take (Index : out Positive; Icon : out Loaded_Icon; Taken : out Boolean) is
+      begin
+         Taken := not Queue.Is_Empty;
+         if Taken then
+            Index := Queue.First_Element.Index;
+            Icon := Queue.First_Element.Icon;
+            Queue.Delete_First;
+         else
+            Index := 1;
+            Icon := (Width => 0, Height => 0, Pixels => Guikit.Shared_Bytes.Empty);
+         end if;
+      end Take;
+
+      procedure Request_Stop is
+      begin
+         Stop := True;
+      end Request_Stop;
+
+      function Stopping return Boolean is (Stop);
+
+      procedure End_Run is
+      begin
+         Finished := True;
+      end End_Run;
+
+      entry Wait_Finished when Finished is
+      begin
+         null;
+      end Wait_Finished;
+   end Results;
+
+   --  The one background loader. Idle between runs, and gone once the
+   --  program ends (the terminate alternative), so it never holds an exit up.
+   task Worker is
+      entry Start (Requests : Request_Vectors.Vector; Size : Positive);
+   end Worker;
+
+   task body Worker is
+      Work       : Request_Vectors.Vector;
+      Pixel_Size : Positive := 1;
+   begin
+      loop
+         select
+            accept Start (Requests : Request_Vectors.Vector; Size : Positive) do
+               Work := Requests;
+               Pixel_Size := Size;
+            end Start;
+         or
+            terminate;
+         end select;
+
+         declare
+            Themes : Guikit.Icon_Themes.Resolver;
+         begin
+            Open_Themes (Themes);
+            for Request of Work loop
+               exit when Results.Stopping;
+               declare
+                  Icon : constant Loaded_Icon :=
+                    Load (Themes, Ada.Strings.Unbounded.To_String (Request.Icon), Pixel_Size);
+               begin
+                  if Icon.Width > 0 then
+                     Results.Put (Request.Index, Icon);
+                  end if;
+               end;
+            end loop;
+         exception
+            when others =>
+               --  An icon is decoration: a run that fails ends with the icons
+               --  it found, and the applications stay listed without the rest.
+               null;
+         end;
+         Work.Clear;
+         Results.End_Run;
+      end loop;
+   end Worker;
+
+   procedure Start_Loading (Requests : Request_Vectors.Vector; Size : Positive) is
+   begin
+      Results.Wait_Finished;
+      Results.Begin_Run;
+      Worker.Start (Requests, Size);
+   end Start_Loading;
+
+   procedure Take_Loaded (Index : out Positive; Icon : out Loaded_Icon; Taken : out Boolean) is
+   begin
+      Results.Take (Index, Icon, Taken);
+   end Take_Loaded;
+
+   procedure Wait_Until_Loaded is
+   begin
+      Results.Wait_Finished;
+   end Wait_Until_Loaded;
+
+   procedure Stop_Loading is
+   begin
+      Results.Request_Stop;
+      Results.Wait_Finished;
+   end Stop_Loading;
+
 end Launcher.Icons;

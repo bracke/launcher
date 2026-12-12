@@ -43,4 +43,42 @@ package Launcher.Icons is
       Size   : Positive)
       return Loaded_Icon;
 
+   --  One icon to load in the background: the application's place in the
+   --  caller's list, and its Icon= value.
+   type Icon_Request is record
+      Index : Positive;
+      Icon  : UString;
+   end record;
+
+   package Request_Vectors is new Ada.Containers.Vectors
+     (Index_Type   => Positive,
+      Element_Type => Icon_Request);
+
+   --  Resolve and decode the Requests' icons on a background task, in the
+   --  order given (the caller's first rows first), so the window can open
+   --  while they load: finding an icon in a theme of thousands and rendering
+   --  an SVG cost more than scanning the applications. Each icon becomes
+   --  available to Take_Loaded as soon as it is decoded; one that is not
+   --  found or does not decode never does. Waits for a run already started
+   --  to finish first.
+   --
+   --  @param Requests The icons to load.
+   --  @param Size The square size to decode them at.
+   procedure Start_Loading (Requests : Request_Vectors.Vector; Size : Positive);
+
+   --  The next decoded icon, without waiting for one.
+   --
+   --  @param Index Its request's Index (valid when Taken).
+   --  @param Icon The decoded icon (valid when Taken).
+   --  @param Taken False when no decoded icon is waiting.
+   procedure Take_Loaded (Index : out Positive; Icon : out Loaded_Icon; Taken : out Boolean);
+
+   --  Block until the loading started last has finished (at once when none
+   --  was started), so every icon it found can be taken.
+   procedure Wait_Until_Loaded;
+
+   --  Stop loading after the icon being decoded now, and wait for that: an
+   --  exiting launcher does not decode icons nobody will see.
+   procedure Stop_Loading;
+
 end Launcher.Icons;

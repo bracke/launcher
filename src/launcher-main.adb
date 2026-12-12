@@ -17,6 +17,7 @@ with Guikit.Vulkan;
 
 with Launcher.Applications;
 with Launcher.Fonts;
+with Launcher.Icons;
 with Launcher.Messages;
 with Launcher.Model;
 
@@ -197,7 +198,12 @@ begin
    then
       declare
          With_Icon : Natural := 0;
+         Changed   : Boolean;
       begin
+         --  Every icon, before printing: the listing reports which were found.
+         Launcher.Model.Start_Icon_Loading (M);
+         Launcher.Icons.Wait_Until_Loaded;
+         Launcher.Model.Take_Loaded_Icons (M, Palette, Changed);
          for I in M.Apps.First_Index .. M.Apps.Last_Index loop
             declare
                Icon_W : constant Natural := M.Icons.Element (I).Width;
@@ -258,6 +264,11 @@ begin
        Close_Label    => <>));
    Guikit.Command_Palette.Set_Commands (Palette, Launcher.Model.Commands (M));
 
+   --  The icons load in the background from here on -- while the window and
+   --  the Vulkan device come up, and after -- and the main loop puts each in
+   --  its row as it arrives, so the list is shown without waiting for them.
+   Launcher.Model.Start_Icon_Loading (M);
+
    --  Create the window.
    Glfw.Init;
    Guikit.Vulkan.Configure_Window_Hints;
@@ -273,6 +284,15 @@ begin
    if Ada.Command_Line.Argument_Count >= 1
      and then Ada.Command_Line.Argument (1) = "--smoke"
    then
+      declare
+         Changed : Boolean;
+      begin
+         --  Every icon in place first, so the icon gutter is checked against
+         --  the picture the launcher settles on, not against how far the
+         --  loading happened to get.
+         Launcher.Icons.Wait_Until_Loaded;
+         Launcher.Model.Take_Loaded_Icons (M, Palette, Changed);
+      end;
       declare
          Passed : constant Boolean := Smoke_Passes (Handle, Vulkan, Text, Palette);
       begin
@@ -344,6 +364,16 @@ begin
       end;
       exit when Pending_Escape;
 
+      --  Icons decoded since the last frame go into their rows.
+      declare
+         Changed : Boolean;
+      begin
+         Launcher.Model.Take_Loaded_Icons (M, Palette, Changed);
+         if Changed then
+            Handle.Mark_Dirty;
+         end if;
+      end;
+
       declare
          App : Launcher.Applications.Application;
          Frame_W, Frame_H : Glfw.Size;
@@ -397,6 +427,9 @@ begin
       end;
    end loop;
 
+   --  An application launched or the launcher dismissed: icons nobody will
+   --  see are not decoded.
+   Launcher.Icons.Stop_Loading;
    Guikit.Vulkan.Shutdown (Vulkan);
    Glfw.Shutdown;
 end Launcher.Main;
