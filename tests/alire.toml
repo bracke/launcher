@@ -39,6 +39,15 @@ textrender = "*"
 textrender = { path = "../../textrender" }
 
 [[depends-on]]
+imagelib = "*"
+
+[[pins]]
+imagelib = { path = "../../imagelib" }
+zlib = { path = "../../zlib" }
+jpeglib = { path = "../../jpeglib" }
+giflib = { path = "../../giflib" }
+
+[[depends-on]]
 df_vulkan = "~0.1.0"
 
 [[depends-on]]

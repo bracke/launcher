@@ -1,6 +1,7 @@
 with Hostkit.Host;
 with Hostkit.Resources;
 
+with Messages.Arguments;
 with Messages.Program_Catalog;
 
 --  The catalogue wrapper is the messages crate's (Messages.Program_Catalog),
@@ -21,6 +22,13 @@ package body Launcher.Messages is
      (Catalog_Path  => Catalog_Path,
       Native_Locale => Hostkit.Host.Native_Locale);
 
-   function Text (Key : String) return String renames Catalog.Text;
+   function Text (Key : String) return String is (Catalog.Text (Key));
+
+   function Text (Key : String; Name : String; Value : String) return String is
+      Arguments : Standard.Messages.Arguments.Arguments;
+   begin
+      Standard.Messages.Arguments.Set (Arguments, Name, Value);
+      return Catalog.Text (Key, Arguments);
+   end Text;
 
 end Launcher.Messages;

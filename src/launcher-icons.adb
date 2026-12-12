@@ -1,200 +1,198 @@
-with Ada.Directories;
-with Ada.Environment_Variables;
+with Ada.Containers;
+with Ada.Strings.Unbounded;
+
+with Hostkit.Fs;
 
 with Interfaces;
-with Interfaces.C;
-with Interfaces.C.Strings;
 
-with System;
+with Imagelib;
 
 package body Launcher.Icons is
 
-   use type System.Address;
-
-   type Const_String_Access is access constant String;
-
-   function Gdk_Pixbuf_New_From_File_At_Size
-     (Filename : Interfaces.C.Strings.chars_ptr;
-      Width    : Interfaces.C.int;
-      Height   : Interfaces.C.int;
-      Error    : System.Address)
-      return System.Address
-     with Import, Convention => C, External_Name => "gdk_pixbuf_new_from_file_at_size";
-
-   function Gdk_Pixbuf_Get_Width (P : System.Address) return Interfaces.C.int
-     with Import, Convention => C, External_Name => "gdk_pixbuf_get_width";
-   function Gdk_Pixbuf_Get_Height (P : System.Address) return Interfaces.C.int
-     with Import, Convention => C, External_Name => "gdk_pixbuf_get_height";
-   function Gdk_Pixbuf_Get_N_Channels (P : System.Address) return Interfaces.C.int
-     with Import, Convention => C, External_Name => "gdk_pixbuf_get_n_channels";
-   function Gdk_Pixbuf_Get_Rowstride (P : System.Address) return Interfaces.C.int
-     with Import, Convention => C, External_Name => "gdk_pixbuf_get_rowstride";
-   function Gdk_Pixbuf_Get_Pixels (P : System.Address) return System.Address
-     with Import, Convention => C, External_Name => "gdk_pixbuf_get_pixels";
-   procedure G_Object_Unref (O : System.Address)
-     with Import, Convention => C, External_Name => "g_object_unref";
-
-   function Env (Name, Default : String) return String is
+   --  An icon file decoded to RGBA, fitted to Size x Size with its aspect
+   --  kept, by imagelib (PNG, SVG, XPM and the rest, in Ada): an SVG drawn
+   --  at that size, a raster scaled to it -- up as well as down, as an
+   --  icon theme's 16-pixel PNG still fills a 48-pixel row.
+   function Decode (Path : String; Size : Positive) return Loaded_Icon is
+      use type Imagelib.Outcome;
+      Decoded : Imagelib.Image;
+      Status  : Imagelib.Outcome;
+      Rgba    : Guikit.Shared_Bytes.Byte_Vectors.Vector;
    begin
-      if Ada.Environment_Variables.Exists (Name)
-        and then Ada.Environment_Variables.Value (Name) /= ""
-      then
-         return Ada.Environment_Variables.Value (Name);
-      end if;
-      return Default;
-   end Env;
-
-   function Exists (Path : String) return Boolean is
-   begin
-      return Path /= "" and then Ada.Directories.Exists (Path);
-   exception
-      when others =>
-         return False;
-   end Exists;
-
-   Themes : constant array (1 .. 3) of Const_String_Access :=
-     [new String'("hicolor"), new String'("Adwaita"), new String'("breeze")];
-   Png_Sizes : constant array (1 .. 8) of Const_String_Access :=
-     [new String'("512x512"), new String'("256x256"), new String'("128x128"),
-      new String'("96x96"), new String'("64x64"), new String'("48x48"),
-      new String'("32x32"), new String'("24x24")];
-   Pixmap_Exts : constant array (1 .. 3) of Const_String_Access :=
-     [new String'(".png"), new String'(".svg"), new String'(".xpm")];
-   --  KDE/breeze uses <theme>/apps/<size>/<name> (category before a bare size),
-   --  the reverse of the freedesktop <theme>/<size>/apps/<name> layout.
-   Kde_Sizes : constant array (1 .. 6) of Const_String_Access :=
-     [new String'("64"), new String'("48"), new String'("32"),
-      new String'("24"), new String'("22"), new String'("16")];
-
-   --  Resolve an icon name to a file by scanning the XDG icon theme directories,
-   --  preferring a large PNG (always decodable) then a scalable SVG.
-   function Resolve (Name : String) return String is
-      Home      : constant String := Env ("HOME", "");
-      Data_Home : constant String :=
-        Env ("XDG_DATA_HOME", (if Home = "" then "" else Home & "/.local/share"));
-      Bases : constant array (1 .. 4) of Const_String_Access :=
-        [new String'((if Home = "" then "" else Home & "/.icons")),
-         new String'((if Data_Home = "" then "" else Data_Home & "/icons")),
-         new String'("/usr/local/share/icons"),
-         new String'("/usr/share/icons")];
-   begin
-      for Base of Bases loop
-         if Base.all /= "" then
-            for Theme of Themes loop
-               for Size of Png_Sizes loop
-                  declare
-                     Png : constant String :=
-                       Base.all & "/" & Theme.all & "/" & Size.all & "/apps/" & Name & ".png";
-                  begin
-                     if Exists (Png) then
-                        return Png;
-                     end if;
-                  end;
-               end loop;
-               declare
-                  Svg : constant String :=
-                    Base.all & "/" & Theme.all & "/scalable/apps/" & Name & ".svg";
-               begin
-                  if Exists (Svg) then
-                     return Svg;
-                  end if;
-               end;
-               --  KDE/breeze layout: <theme>/apps/<size>/<name>.{svg,png}.
-               for Size of Kde_Sizes loop
-                  declare
-                     Kde_Svg : constant String :=
-                       Base.all & "/" & Theme.all & "/apps/" & Size.all & "/" & Name & ".svg";
-                     Kde_Png : constant String :=
-                       Base.all & "/" & Theme.all & "/apps/" & Size.all & "/" & Name & ".png";
-                  begin
-                     if Exists (Kde_Svg) then
-                        return Kde_Svg;
-                     elsif Exists (Kde_Png) then
-                        return Kde_Png;
-                     end if;
-                  end;
-               end loop;
-            end loop;
-         end if;
-      end loop;
-
-      --  Legacy pixmaps (flat, no theme/size structure).
-      for Ext of Pixmap_Exts loop
-         declare
-            Pixmap : constant String := "/usr/share/pixmaps/" & Name & Ext.all;
-         begin
-            if Exists (Pixmap) then
-               return Pixmap;
-            end if;
-         end;
-      end loop;
-      return "";
-   end Resolve;
-
-   function Load_Pixbuf (Path : String; Size : Positive) return Loaded_Icon is
-      Result : Loaded_Icon;
-      C_Path : Interfaces.C.Strings.chars_ptr := Interfaces.C.Strings.New_String (Path);
-      Pixbuf : System.Address := System.Null_Address;
-   begin
-      Pixbuf :=
-        Gdk_Pixbuf_New_From_File_At_Size
-          (C_Path, Interfaces.C.int (Size), Interfaces.C.int (Size), System.Null_Address);
-      Interfaces.C.Strings.Free (C_Path);
-
-      if Pixbuf = System.Null_Address then
-         return Result;
-      end if;
-
-      declare
-         W      : constant Natural := Natural (Gdk_Pixbuf_Get_Width (Pixbuf));
-         H      : constant Natural := Natural (Gdk_Pixbuf_Get_Height (Pixbuf));
-         N      : constant Natural := Natural (Gdk_Pixbuf_Get_N_Channels (Pixbuf));
-         Stride : constant Natural := Natural (Gdk_Pixbuf_Get_Rowstride (Pixbuf));
-         Addr   : constant System.Address := Gdk_Pixbuf_Get_Pixels (Pixbuf);
-         type Byte_Array is array (Natural range <>) of Interfaces.Unsigned_8;
-         Src    : Byte_Array (0 .. (if H = 0 then 0 else H * Stride - 1))
-           with Import, Address => Addr;
-         Rgba   : Guikit.Shared_Bytes.Byte_Vectors.Vector;
-      begin
-         if W > 0 and then H > 0 and then N >= 3 and then Stride >= W * N then
-            for Y in 0 .. H - 1 loop
-               for X in 0 .. W - 1 loop
-                  declare
-                     Base : constant Natural := Y * Stride + X * N;
-                  begin
-                     Rgba.Append (Src (Base));
-                     Rgba.Append (Src (Base + 1));
-                     Rgba.Append (Src (Base + 2));
-                     Rgba.Append (if N >= 4 then Src (Base + 3) else 255);
-                  end;
-               end loop;
-            end loop;
-            Result.Pixels := Guikit.Shared_Bytes.To_Shared (Rgba);
-            Result.Width := W;
-            Result.Height := H;
-         end if;
-      end;
-
-      G_Object_Unref (Pixbuf);
-      return Result;
-   exception
-      when others =>
-         if Pixbuf /= System.Null_Address then
-            G_Object_Unref (Pixbuf);
-         end if;
+      Imagelib.Decode_File (Path, Decoded, Status, Max_Side => Size, Upscale => True);
+      if Status /= Imagelib.Decoded or else Decoded.Width = 0 or else Decoded.Height = 0 then
          return (Width => 0, Height => 0, Pixels => Guikit.Shared_Bytes.Empty);
-   end Load_Pixbuf;
+      end if;
+      Rgba.Set_Length (Decoded.Pixels.Length);
+      for I in 0 .. Natural (Decoded.Pixels.Length) - 1 loop
+         Rgba.Replace_Element (I + 1, Interfaces.Unsigned_8 (Decoded.Pixels.Element (I)));
+      end loop;
+      return (Width => Decoded.Width, Height => Decoded.Height, Pixels => Guikit.Shared_Bytes.To_Shared (Rgba));
+   end Decode;
 
-   function Load (Icon : String; Size : Positive) return Loaded_Icon is
-      Path : constant String :=
-        (if Icon = "" then ""
-         elsif Icon (Icon'First) = '/' then (if Exists (Icon) then Icon else "")
-         else Resolve (Icon));
+   procedure Open_Themes (Themes : in out Guikit.Icon_Themes.Resolver) is
+      Data : Guikit.Icon_Themes.Path_List;
+   begin
+      for Folder of Hostkit.Fs.Application_Data_Directories loop
+         Data.Append (Ada.Strings.Unbounded.To_String (Folder));
+      end loop;
+      Guikit.Icon_Themes.Open
+        (Themes,
+         Theme            => Guikit.Icon_Themes.Default_Theme_Name,
+         Base_Directories => Guikit.Icon_Themes.Base_Directories (Hostkit.Fs.Home_Directory, Data));
+   end Open_Themes;
+
+   function Load
+     (Themes : in out Guikit.Icon_Themes.Resolver;
+      Icon   : String;
+      Size   : Positive)
+      return Loaded_Icon
+   is
+      Path : constant String := Themes.Find (Icon, Size);
    begin
       if Path = "" then
          return (Width => 0, Height => 0, Pixels => Guikit.Shared_Bytes.Empty);
       end if;
-      return Load_Pixbuf (Path, Size);
+      return Decode (Path, Size);
    end Load;
+
+   package Loaded_Pairs is
+      type Pair is record
+         Index : Positive;
+         Icon  : Loaded_Icon;
+      end record;
+      package Pair_Vectors is new Ada.Containers.Vectors (Positive, Pair);
+   end Loaded_Pairs;
+
+   --  What the worker hands over, and whether it is running or told to stop.
+   --  The pixels cross between the tasks in Guikit.Shared_Bytes buffers,
+   --  whose counts are atomic.
+   protected Results is
+      procedure Begin_Run;
+      procedure Put (Index : Positive; Icon : Loaded_Icon);
+      procedure Take (Index : out Positive; Icon : out Loaded_Icon; Taken : out Boolean);
+      procedure Request_Stop;
+      function Stopping return Boolean;
+      procedure End_Run;
+      entry Wait_Finished;
+   private
+      Queue    : Loaded_Pairs.Pair_Vectors.Vector;
+      Stop     : Boolean := False;
+      --  True while no run is going on: nothing to wait for.
+      Finished : Boolean := True;
+   end Results;
+
+   protected body Results is
+      procedure Begin_Run is
+      begin
+         Queue.Clear;
+         Stop := False;
+         Finished := False;
+      end Begin_Run;
+
+      procedure Put (Index : Positive; Icon : Loaded_Icon) is
+      begin
+         Queue.Append (Loaded_Pairs.Pair'(Index => Index, Icon => Icon));
+      end Put;
+
+      procedure Take (Index : out Positive; Icon : out Loaded_Icon; Taken : out Boolean) is
+      begin
+         Taken := not Queue.Is_Empty;
+         if Taken then
+            Index := Queue.First_Element.Index;
+            Icon := Queue.First_Element.Icon;
+            Queue.Delete_First;
+         else
+            Index := 1;
+            Icon := (Width => 0, Height => 0, Pixels => Guikit.Shared_Bytes.Empty);
+         end if;
+      end Take;
+
+      procedure Request_Stop is
+      begin
+         Stop := True;
+      end Request_Stop;
+
+      function Stopping return Boolean is (Stop);
+
+      procedure End_Run is
+      begin
+         Finished := True;
+      end End_Run;
+
+      entry Wait_Finished when Finished is
+      begin
+         null;
+      end Wait_Finished;
+   end Results;
+
+   --  The one background loader. Idle between runs, and gone once the
+   --  program ends (the terminate alternative), so it never holds an exit up.
+   task Worker is
+      entry Start (Requests : Request_Vectors.Vector; Size : Positive);
+   end Worker;
+
+   task body Worker is
+      Work       : Request_Vectors.Vector;
+      Pixel_Size : Positive := 1;
+   begin
+      loop
+         select
+            accept Start (Requests : Request_Vectors.Vector; Size : Positive) do
+               Work := Requests;
+               Pixel_Size := Size;
+            end Start;
+         or
+            terminate;
+         end select;
+
+         declare
+            Themes : Guikit.Icon_Themes.Resolver;
+         begin
+            Open_Themes (Themes);
+            for Request of Work loop
+               exit when Results.Stopping;
+               declare
+                  Icon : constant Loaded_Icon :=
+                    Load (Themes, Ada.Strings.Unbounded.To_String (Request.Icon), Pixel_Size);
+               begin
+                  if Icon.Width > 0 then
+                     Results.Put (Request.Index, Icon);
+                  end if;
+               end;
+            end loop;
+         exception
+            when others =>
+               --  An icon is decoration: a run that fails ends with the icons
+               --  it found, and the applications stay listed without the rest.
+               null;
+         end;
+         Work.Clear;
+         Results.End_Run;
+      end loop;
+   end Worker;
+
+   procedure Start_Loading (Requests : Request_Vectors.Vector; Size : Positive) is
+   begin
+      Results.Wait_Finished;
+      Results.Begin_Run;
+      Worker.Start (Requests, Size);
+   end Start_Loading;
+
+   procedure Take_Loaded (Index : out Positive; Icon : out Loaded_Icon; Taken : out Boolean) is
+   begin
+      Results.Take (Index, Icon, Taken);
+   end Take_Loaded;
+
+   procedure Wait_Until_Loaded is
+   begin
+      Results.Wait_Finished;
+   end Wait_Until_Loaded;
+
+   procedure Stop_Loading is
+   begin
+      Results.Request_Stop;
+      Results.Wait_Finished;
+   end Stop_Loading;
 
 end Launcher.Icons;

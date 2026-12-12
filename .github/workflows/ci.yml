@@ -16,7 +16,9 @@ jobs:
   build-and-test:
     name: build-and-test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    # 120: Homebrew has no Intel bottles for cmake or openssl@3 any more, so the
+    # macos-15-intel job compiles them (about 40 minutes) before it builds.
+    timeout-minutes: 120
     env:
       ALIRE_NONINTERACTIVE: "true"
     strategy:
@@ -75,13 +77,18 @@ jobs:
             echo "::error::could not fetch ${owner}/${name} at ${revision}"
             return 1
           }
-          clone_at project_tools 5ed5f4dcfa10301345933d45e5f78ac0573d8cff
+          clone_at project_tools d6779d2509ac6859ee15363328e868e5b62fb992
           clone_at i18n 21d4d191f1d90a16248b71dfc54b4384502cf658
-          clone_at messages 6d092f9590c6b0cb0d7704ce20c33b3ac76b8d14
-          clone_at textrender 0a6721cb4239e581518c0d312bb7085e5b1ff402
-          clone_at guikit c42c04fd83e5d22c02f950354e0da6b0862623cc
+          clone_at messages 23a25ad82d56797fb12465698995e39b67219063
+          clone_at textrender c8743be1f681aadc0d516cd14945bef573119512
+          clone_at guikit 4301e7038c76e0244a091db9e55df1e17ea4fbcf
           clone_at hostkit b3943559fd6045659d4799488abd24d563b2b77a
           clone_at zlib e2a66961dc1ebb9d90433160a43f78f52f8db9e1
+          # imagelib decodes the icons (PNG, SVG, XPM...) in Ada; jpeglib and
+          # giflib are its codecs for those two formats.
+          clone_at imagelib e736517d35bee66edd025c86a76ce06e22cd52aa
+          clone_at jpeglib e282c8bd450e4b50b4f7be94eb401e20b3d0d2cc
+          clone_at giflib 7dd79761a619c719c89c622e2d913cd95ddd8231
           clone_at cryptolib 2e5c415f65fd49c2a496c97813740fa9b83e02fa
           clone_at regexp f660333a314f3c610bb255478ac86656e2fd0c4c
           clone_at httpclient 4a6847ee9ba01888d945bb77274cbf5bb536cd13
@@ -134,8 +141,6 @@ jobs:
           # them everything compiles and the link then fails on -lXxf86vm.
           sudo apt-get install -y --no-install-recommends \
             libvulkan-dev \
-            libgdk-pixbuf-2.0-dev \
-            libglib2.0-dev \
             mesa-vulkan-drivers \
             xvfb \
             fonts-dejavu-core \
@@ -153,9 +158,9 @@ jobs:
       - name: Install system libraries (macOS)
         if: runner.os == 'macOS'
         run: |
-          # Use the runner image's coherent Homebrew snapshot, as files does. A
-          # brew update moved gdk-pixbuf onto openssl@4, which has no Intel bottle,
-          # and building it from source ran past the job timeout.
+          # Use the runner image's coherent Homebrew snapshot, as files does: a
+          # brew update can move a formula onto a dependency with no Intel bottle,
+          # and building that from source runs past the job timeout.
           export HOMEBREW_NO_AUTO_UPDATE=1
           # The Intel image can keep a dangling openssl@1.1 link that makes an
           # otherwise successful openssl upgrade report failure.
@@ -164,10 +169,10 @@ jobs:
              [[ "$(readlink /usr/local/bin/openssl)" == *openssl@1.1* ]]; then
             unlink /usr/local/bin/openssl
           fi
-          # MoltenVK provides the Vulkan loader/ICD on macOS; gdk-pixbuf pulls in
-          # glib, which the test binary's linker switches name.
+          # MoltenVK provides the Vulkan loader/ICD on macOS. Icons are decoded in
+          # Ada by imagelib, so no image library is installed.
           # openssl@3: httpclient's TLS bridge (i18n's download_tzdb links it).
-          brew install vulkan-headers vulkan-loader molten-vk glfw gdk-pixbuf openssl@3
+          brew install vulkan-headers vulkan-loader molten-vk glfw openssl@3
 
           # Homebrew on the x86_64 runner installs under /usr/local, which is not on
           # the linker's default search path; openssl@3 is keg-only, so add its lib
@@ -195,8 +200,6 @@ jobs:
 
           # openssl: httpclient's TLS bridge (i18n's download_tzdb links it).
           packages="mingw-w64-x86_64-vulkan-loader
-                    mingw-w64-x86_64-glib2
-                    mingw-w64-x86_64-gdk-pixbuf2
                     mingw-w64-ucrt-x86_64-glfw
                     mingw-w64-x86_64-openssl"
 
@@ -315,6 +318,19 @@ jobs:
             ./bin/launcher_release_check
           fi
 
+      # The publishability check (tools/release_check): alire.release.toml in
+      # step with alire.toml -- metadata, every dependency, the i18n post-build
+      # actions -- and no project file importing a sibling by path. It reads
+      # only the tree, so one host is enough; Linux runs it (macos-latest
+      # rewrites the 15.2.1 pins it also checks).
+      - name: Run the publishability check (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        working-directory: launcher/tools
+        run: |
+          alr --non-interactive build
+          ./bin/release_check
+
       # The render gate, as files runs its live smoke: the whole GLFW + Vulkan
       # path under Xvfb with Mesa's lavapipe software Vulkan, and the frame
       # read back and checked for the search box, the rows, the icon gutter and
@@ -379,7 +395,11 @@ jobs:
       # icon, and the smoke asks for icon ink only when some application has
       # one; it prints have_icon, and the step says when the check was not made.
       - name: Live render smoke (Windows and macOS, software Vulkan)
-        if: runner.os != 'Linux'
+        # Not on macos-15-intel: it has no Metal device, so it needs mesa's
+        # lavapipe, and Homebrew no longer bottles mesa's dependencies for
+        # Intel; compiling them ran past this step's 30 minutes. macos-latest
+        # renders the same smoke through MoltenVK on its Metal device.
+        if: runner.os != 'Linux' && matrix.os != 'macos-15-intel'
         timeout-minutes: 30
         shell: bash
         working-directory: launcher

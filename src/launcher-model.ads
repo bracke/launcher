@@ -16,9 +16,27 @@ package Launcher.Model is
       Usage : Launcher.Usage.Store;
    end record;
 
-   --  Scan the installed applications, order them by usage (then name), and
-   --  decode each icon once.
+   --  Scan the installed applications and order them by usage (then name).
+   --  Their icons start empty: Start_Icon_Loading decodes them in the
+   --  background, and Take_Loaded_Icons puts them in place.
    procedure Load (M : in out State);
+
+   --  Start decoding the applications' icons in the background, most-used
+   --  (topmost) first.
+   --
+   --  @param M Launcher state (Load).
+   procedure Start_Icon_Loading (M : State);
+
+   --  Put every icon decoded since the last call in place: in M.Icons, and in
+   --  the palette's row for its application (Commands' Ids).
+   --
+   --  @param M Launcher state.
+   --  @param Palette The palette showing M's commands.
+   --  @param Changed True when any icon was put in place.
+   procedure Take_Loaded_Icons
+     (M       : in out State;
+      Palette : in out Guikit.Command_Palette.Palette;
+      Changed : out Boolean);
 
    --  The palette commands for the loaded applications. Each command's Id is the
    --  one-based index of its application in M.Apps, so a chosen command maps back

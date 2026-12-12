@@ -4,10 +4,14 @@ with Ada.Text_IO;
 
 with Glfw;
 with Glfw.Input.Keys;
+with Glfw.Input.Keys.Codes;
 with Glfw.Input.Mouse;
 with Glfw.Windows;
+with Glfw.Windows.Clipboard;
+with Glfw.Windows.Content_Scale;
 
 with Guikit.Command_Palette;
+with Guikit.Display_Scale;
 with Guikit.Draw;
 with Guikit.Input.Pending;
 with Guikit.Layout;
@@ -16,14 +20,27 @@ with Guikit.Utf8;
 with Guikit.Vulkan;
 
 with Launcher.Applications;
+with Launcher.Folding;
 with Launcher.Fonts;
+with Launcher.Icons;
 with Launcher.Messages;
 with Launcher.Model;
+with Launcher.Options;
+with Launcher_Config;
 
 procedure Launcher.Main is
    use Ada.Strings.Unbounded;
 
-   Line_Height : constant Positive := 26;
+   --  The row height and window size in window pixels; drawn at the display's
+   --  scale (Guikit.Display_Scale), so a 200% display gets 52-pixel rows
+   --  with text made at that size, not 26-pixel ones stretched.
+   Base_Line_Height : constant Positive := 26;
+   Base_Width       : constant Positive := 900;
+   Base_Height      : constant Positive := 560;
+
+   --  The scale drawn at, and the row height at it (framebuffer pixels).
+   Scale       : Float := 1.0;
+   Line_Height : Positive := Base_Line_Height;
 
    --  The window keeps its input in one ordered queue (Guikit.Input.Pending),
    --  which the main loop drains once per frame; its callbacks guard against
@@ -31,7 +48,24 @@ procedure Launcher.Main is
    --  bounces. Its dirty flag starts set so the first frame draws, and the
    --  loop redraws only when it is set (or on resize), so an idle launcher
    --  stops re-presenting the same frame.
-   type Launcher_Window is new Guikit.Input.Pending.Pending_Window with null record;
+   --
+   --  It also notes when it loses the keyboard after having had it: a
+   --  launcher is dismissed by clicking elsewhere, as by Escape.
+   type Launcher_Window is new Guikit.Input.Pending.Pending_Window with record
+      Had_Focus  : Boolean := False;
+      Lost_Focus : Boolean := False;
+   end record;
+
+   overriding procedure Focus_Changed (Object : not null access Launcher_Window; Focused : Boolean);
+
+   overriding procedure Focus_Changed (Object : not null access Launcher_Window; Focused : Boolean) is
+   begin
+      if Focused then
+         Object.Had_Focus := True;
+      elsif Object.Had_Focus then
+         Object.Lost_Focus := True;
+      end if;
+   end Focus_Changed;
 
    type Window_Access is access all Launcher_Window;
 
@@ -68,6 +102,115 @@ procedure Launcher.Main is
    Click_X        : Integer := -1;
    Click_Y        : Integer := -1;
 
+   --  The content scale, read again only when the window system reports a
+   --  change (Glfw.Windows.Content_Scale.Changes).
+   Content_Scale      : Float := 1.0;
+   Scale_Changes_Seen : Natural := Natural'Last;
+
+   --  The palette's configuration, its row height and its title following
+   --  the scale and the last launch: a failed one is said in the title row
+   --  until the next key.
+   Showing_Failure : Boolean := False;
+   Failure_Text    : Unbounded_String;
+
+   procedure Configure (Pal : in out Guikit.Command_Palette.Palette; Title : String := "") is
+   begin
+      Guikit.Command_Palette.Set_Configuration
+        (Pal,
+         (Line_Height    => Line_Height,
+          Show_Icons     => True,
+          Show_Shortcuts => False,
+          Overlay        => False,
+          Wrap_Selection => False,
+          Placeholder    => To_Unbounded_String (Launcher.Messages.Text ("palette.placeholder")),
+          Empty_State    => To_Unbounded_String (Launcher.Messages.Text ("palette.empty")),
+          Title          => To_Unbounded_String (Title),
+          --  Not an overlay, so no close button is drawn to be named.
+          Close_Label    => <>));
+   end Configure;
+
+   --  Load the fonts at Line_Height. False when there is no font to draw
+   --  text with.
+   function Load_Fonts (Txt : in out Guikit.Text.Renderer) return Boolean is
+      Primary : constant String := Launcher.Fonts.Primary;
+   begin
+      if Primary = "" then
+         return False;
+      end if;
+      Ignore_Ts :=
+        Guikit.Text.Initialize
+          (Txt, Primary, Launcher.Fonts.Fallbacks,
+           --  Sized from the line height, as files does: the font at four
+           --  fifths of it, the cell at the advance guikit's widgets measure
+           --  labels and carets with.
+           Pixel_Size   => Line_Height * 4 / 5,
+           Cell_Width   => Guikit.Layout.Caret_Advance_Width (Line_Height),
+           Cell_Height  => Line_Height,
+           Atlas_Width  => 1024,
+           Atlas_Height => 1024);
+      return True;
+   end Load_Fonts;
+
+   --  Follow the display's scale: on a change the rows, the fonts and the
+   --  palette are made again at the new size. True when anything changed.
+   function Follow_Scale
+     (Win : Window_Access;
+      Txt : in out Guikit.Text.Renderer;
+      Pal : in out Guikit.Command_Palette.Palette)
+      return Boolean
+   is
+      Window_W, Window_H : Glfw.Size;
+      Frame_W,  Frame_H  : Glfw.Size;
+   begin
+      if Glfw.Windows.Content_Scale.Changes /= Scale_Changes_Seen then
+         declare
+            X_Scale, Y_Scale : Float;
+         begin
+            Scale_Changes_Seen := Glfw.Windows.Content_Scale.Changes;
+            Glfw.Windows.Content_Scale.Get (As_Window (Win), X_Scale, Y_Scale);
+            Content_Scale := Float'Max (X_Scale, Y_Scale);
+         end;
+      end if;
+      Glfw.Windows.Get_Size (As_Window (Win), Window_W, Window_H);
+      Glfw.Windows.Get_Framebuffer_Size (As_Window (Win), Frame_W, Frame_H);
+      declare
+         New_Scale : constant Float :=
+           Guikit.Display_Scale.Display_Scale (Natural (Frame_W), Natural (Window_W), Content_Scale, Scale);
+      begin
+         if New_Scale = Scale then
+            return False;
+         end if;
+         Scale := New_Scale;
+         Line_Height := Guikit.Display_Scale.Scaled (Base_Line_Height, Scale);
+         if Load_Fonts (Txt) then
+            null;  --  the fonts were there at start, and are again
+         end if;
+         Configure (Pal, Title => (if Showing_Failure then To_String (Failure_Text) else ""));
+         return True;
+      end;
+   end Follow_Scale;
+
+   --  A pointer position in framebuffer pixels, which the frame is drawn in:
+   --  GLFW reports window pixels, fewer where the framebuffer is larger.
+   function To_Frame (Win : Window_Access; Coordinate : Integer) return Integer is
+      Window_W, Window_H : Glfw.Size;
+      Frame_W,  Frame_H  : Glfw.Size;
+   begin
+      Glfw.Windows.Get_Size (As_Window (Win), Window_W, Window_H);
+      Glfw.Windows.Get_Framebuffer_Size (As_Window (Win), Frame_W, Frame_H);
+      return Integer
+        (Float (Coordinate) * Guikit.Display_Scale.Pixel_Ratio (Natural (Frame_W), Natural (Window_W), 1.0));
+   end To_Frame;
+
+   --  The next key or character takes a failed launch's message away.
+   procedure Clear_Failure is
+   begin
+      if Showing_Failure then
+         Showing_Failure := False;
+         Configure (Palette);
+      end if;
+   end Clear_Failure;
+
    --  Render one frame: bring the swapchain up, build and submit the palette,
    --  and present. The component owns the row layout (for click hit-testing).
    procedure Draw_Frame
@@ -76,10 +219,8 @@ procedure Launcher.Main is
       Txt : in out Guikit.Text.Renderer;
       Pal : in out Guikit.Command_Palette.Palette)
    is
-      Window_W, Window_H : Glfw.Size;
-      Frame_W,  Frame_H  : Glfw.Size;
+      Frame_W, Frame_H : Glfw.Size;
    begin
-      Glfw.Windows.Get_Size (As_Window (Win), Window_W, Window_H);
       Glfw.Windows.Get_Framebuffer_Size (As_Window (Win), Frame_W, Frame_H);
       Guikit.Vulkan.Ensure_Ready (Vk, As_Window (Win), Natural (Frame_W), Natural (Frame_H));
       if not Guikit.Vulkan.Swapchain_Ready (Vk) then
@@ -95,7 +236,7 @@ procedure Launcher.Main is
          No_Overlay    : Guikit.Draw.Rectangle_Command_Vectors.Vector;
          No_Overlay_Tx : Guikit.Draw.Text_Command_Vectors.Vector;
          Metrics : constant Guikit.Draw.Layout_Metrics :=
-           (Width => Natural (Window_W), Height => Natural (Window_H), Line_Height => Line_Height, others => 0);
+           (Width => Natural (Frame_W), Height => Natural (Frame_H), Line_Height => Line_Height, others => 0);
          Glyphs  : Guikit.Draw.Text_Render_Result;
          Batch   : Guikit.Vulkan.Submission_Batch;
       begin
@@ -103,13 +244,13 @@ procedure Launcher.Main is
            (P             => Pal,
             Region_X      => 0,
             Region_Y      => 0,
-            Region_Width  => Natural (Window_W),
-            Region_Height => Natural (Window_H),
-            Clip_Width    => Natural (Window_W),
-            Clip_Height   => Natural (Window_H),
+            Region_Width  => Natural (Frame_W),
+            Region_Height => Natural (Frame_H),
+            Clip_Width    => Natural (Frame_W),
+            Clip_Height   => Natural (Frame_H),
             Focused       => True,
-            Hover_X       => Win.Mouse_X,
-            Hover_Y       => Win.Mouse_Y,
+            Hover_X       => To_Frame (Win, Win.Mouse_X),
+            Hover_Y       => To_Frame (Win, Win.Mouse_Y),
             Rectangles    => Rects,
             Text          => Texts,
             Icons         => Icons,
@@ -165,12 +306,9 @@ procedure Launcher.Main is
          Scroll_Ink : constant Float :=
            Guikit.Vulkan.Readback_Region_Ink_Fraction
              (Vk, (if FW > 14 then FW - 14 else 0), FH / 4, 14, FH / 2);
-         Window_W, Window_H : Glfw.Size;
-         Overflows  : Boolean;
+         Overflows  : constant Boolean := Natural (M.Apps.Length) * Line_Height > FH;
          Scroll_Ok  : Boolean;
       begin
-         Glfw.Windows.Get_Size (As_Window (Win), Window_W, Window_H);
-         Overflows := Natural (M.Apps.Length) * Line_Height > Natural (Window_H);
          Scroll_Ok := Scroll_Ink > 0.0005 or else not Overflows;
          Ada.Text_IO.Put_Line
            ("launcher smoke: overall=" & Boolean'Image (Overall)
@@ -187,17 +325,47 @@ procedure Launcher.Main is
       end;
    end Smoke_Passes;
 
+   Options : constant Launcher.Options.Parsed := Launcher.Options.Parse (Launcher.Options.Command_Line);
+
+   use type Launcher.Options.Mode;
+
 begin
+   case Options.What is
+      when Launcher.Options.Help =>
+         Ada.Text_IO.Put_Line (Launcher.Messages.Text ("cli.usage"));
+         Ada.Text_IO.Put_Line (Launcher.Messages.Text ("cli.help.intro"));
+         Ada.Text_IO.Put_Line ("  " & Launcher.Messages.Text ("cli.help.list"));
+         Ada.Text_IO.Put_Line ("  " & Launcher.Messages.Text ("cli.help.smoke"));
+         Ada.Text_IO.Put_Line ("  " & Launcher.Messages.Text ("cli.help.help"));
+         Ada.Text_IO.Put_Line ("  " & Launcher.Messages.Text ("cli.help.version"));
+         return;
+      when Launcher.Options.Version =>
+         Ada.Text_IO.Put_Line ("launcher " & Launcher_Config.Crate_Version);
+         return;
+      when Launcher.Options.Invalid =>
+         Ada.Text_IO.Put_Line
+           (Ada.Text_IO.Standard_Error,
+            Launcher.Messages.Text ("cli.unknown", "option", To_String (Options.Offending)));
+         Ada.Text_IO.Put_Line (Ada.Text_IO.Standard_Error, Launcher.Messages.Text ("cli.hint"));
+         Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
+         return;
+      when Launcher.Options.Run | Launcher.Options.List | Launcher.Options.Smoke =>
+         null;
+   end case;
+
    Launcher.Model.Load (M);
 
    --  Headless diagnostic: print the discovered applications (with icon status)
    --  and exit.
-   if Ada.Command_Line.Argument_Count >= 1
-     and then Ada.Command_Line.Argument (1) = "--list"
-   then
+   if Options.What = Launcher.Options.List then
       declare
          With_Icon : Natural := 0;
+         Changed   : Boolean;
       begin
+         --  Every icon, before printing: the listing reports which were found.
+         Launcher.Model.Start_Icon_Loading (M);
+         Launcher.Icons.Wait_Until_Loaded;
+         Launcher.Model.Take_Loaded_Icons (M, Palette, Changed);
          for I in M.Apps.First_Index .. M.Apps.Last_Index loop
             declare
                Icon_W : constant Natural := M.Icons.Element (I).Width;
@@ -220,48 +388,53 @@ begin
    end if;
 
    --  Load the fonts.
-   declare
-      Primary : constant String := Launcher.Fonts.Primary;
-   begin
-      if Primary = "" then
-         --  Nothing to draw text with: say so, and fail, rather than vanish --
-         --  a --smoke run that exits 0 here would pass without rendering.
-         Ada.Text_IO.Put_Line (Ada.Text_IO.Standard_Error, "launcher: no usable font was found");
-         Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
-         return;
-      end if;
-      Ignore_Ts :=
-        Guikit.Text.Initialize
-          (Text, Primary, Launcher.Fonts.Fallbacks,
-           --  Sized from the line height, as files does: the font at four
-           --  fifths of it, the cell at the advance guikit's widgets measure
-           --  labels and carets with.
-           Pixel_Size   => Line_Height * 4 / 5,
-           Cell_Width   => Guikit.Layout.Caret_Advance_Width (Line_Height),
-           Cell_Height  => Line_Height,
-           Atlas_Width  => 1024,
-           Atlas_Height => 1024);
-   end;
+   if not Load_Fonts (Text) then
+      --  Nothing to draw text with: say so, and fail, rather than vanish --
+      --  a --smoke run that exits 0 here would pass without rendering.
+      Ada.Text_IO.Put_Line (Ada.Text_IO.Standard_Error, "launcher: no usable font was found");
+      Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
+      return;
+   end if;
 
-   --  Configure the palette and load the application commands.
-   Guikit.Command_Palette.Set_Configuration
-     (Palette,
-      (Line_Height    => Line_Height,
-       Show_Icons     => True,
-       Show_Shortcuts => False,
-       Overlay        => False,
-       Wrap_Selection => False,
-       Placeholder    => To_Unbounded_String (Launcher.Messages.Text ("palette.placeholder")),
-       Empty_State    => To_Unbounded_String (Launcher.Messages.Text ("palette.empty")),
-       Title          => Null_Unbounded_String,
-       --  Not an overlay, so no close button is drawn to be named.
-       Close_Label    => <>));
+   --  Configure the palette and load the application commands. The search
+   --  folds case in every script, as files' does.
+   Configure (Palette);
+   Guikit.Command_Palette.Set_Folding (Palette, Launcher.Folding.Fold);
    Guikit.Command_Palette.Set_Commands (Palette, Launcher.Model.Commands (M));
+
+   --  The icons load in the background from here on -- while the window and
+   --  the Vulkan device come up, and after -- and the main loop puts each in
+   --  its row as it arrives, so the list is shown without waiting for them.
+   Launcher.Model.Start_Icon_Loading (M);
 
    --  Create the window.
    Glfw.Init;
    Guikit.Vulkan.Configure_Window_Hints;
-   Glfw.Windows.Init (As_Window (Handle), Glfw.Size (900), Glfw.Size (560), "launcher");
+   Glfw.Windows.Init (As_Window (Handle), Glfw.Size (Base_Width), Glfw.Size (Base_Height), "launcher");
+   Glfw.Windows.Content_Scale.Watch (As_Window (Handle));
+   --  On a scaled display whose framebuffer is the window's size (Windows,
+   --  X11 at 150%) the window is made larger by that scale, so the rows,
+   --  drawn larger, still fit as many; where the framebuffer is larger
+   --  (macOS, Wayland) the window system has scaled it already.
+   declare
+      X_Scale, Y_Scale : Float;
+      Window_W, Window_H : Glfw.Size;
+      Frame_W,  Frame_H  : Glfw.Size;
+   begin
+      Glfw.Windows.Content_Scale.Get (As_Window (Handle), X_Scale, Y_Scale);
+      Glfw.Windows.Get_Size (As_Window (Handle), Window_W, Window_H);
+      Glfw.Windows.Get_Framebuffer_Size (As_Window (Handle), Frame_W, Frame_H);
+      if Float'Max (X_Scale, Y_Scale) > 1.0 and then Natural (Frame_W) <= Natural (Window_W) then
+         Glfw.Windows.Set_Size
+           (As_Window (Handle),
+            Glfw.Size (Guikit.Display_Scale.Scaled (Base_Width, Float'Max (X_Scale, Y_Scale))),
+            Glfw.Size (Guikit.Display_Scale.Scaled (Base_Height, Float'Max (X_Scale, Y_Scale))));
+      end if;
+   end;
+   if Follow_Scale (Handle, Text, Palette) then
+      null;  --  the first frame is drawn at it in any case
+   end if;
+   Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Focus);
    Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Char);
    Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Key);
    Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Mouse_Button);
@@ -270,9 +443,16 @@ begin
    Glfw.Windows.Show (As_Window (Handle));
 
    --  Headless render check: render a few frames and confirm the frame drew.
-   if Ada.Command_Line.Argument_Count >= 1
-     and then Ada.Command_Line.Argument (1) = "--smoke"
-   then
+   if Options.What = Launcher.Options.Smoke then
+      declare
+         Changed : Boolean;
+      begin
+         --  Every icon in place first, so the icon gutter is checked against
+         --  the picture the launcher settles on, not against how far the
+         --  loading happened to get.
+         Launcher.Icons.Wait_Until_Loaded;
+         Launcher.Model.Take_Loaded_Icons (M, Palette, Changed);
+      end;
       declare
          Passed : constant Boolean := Smoke_Passes (Handle, Vulkan, Text, Palette);
       begin
@@ -311,30 +491,38 @@ begin
             exit when not Taken;
             case Item.Kind is
                when Guikit.Input.Pending.Character_Input =>
+                  Clear_Failure;
                   Guikit.Command_Palette.Insert (Palette, Guikit.Utf8.Encode (Item.Code));
                when Guikit.Input.Pending.Key_Input =>
-                  if Item.Key = Glfw.Input.Keys.Escape then
-                     Pending_Escape := True;
-                  elsif Item.Key = Glfw.Input.Keys.Enter or else Item.Key = Glfw.Input.Keys.Numpad_Enter then
-                     Pending_Enter := True;
-                  elsif Item.Key = Glfw.Input.Keys.Up then
-                     Guikit.Command_Palette.Move_Selection (Palette, -1);
-                  elsif Item.Key = Glfw.Input.Keys.Down then
-                     Guikit.Command_Palette.Move_Selection (Palette, 1);
-                  elsif Item.Key = Glfw.Input.Keys.Home then
-                     Guikit.Command_Palette.Select_First (Palette);
-                  elsif Item.Key = Glfw.Input.Keys.Key_End then
-                     Guikit.Command_Palette.Select_Last (Palette);
-                  elsif Item.Key = Glfw.Input.Keys.Backspace then
-                     Guikit.Command_Palette.Backspace (Palette);
-                  end if;
+                  Clear_Failure;
+                  declare
+                     use type Guikit.Input.Key_Code;
+                     use type Guikit.Input.Modifier_Set;
+                     Key       : constant Guikit.Input.Key_Code := Glfw.Input.Keys.Codes.To_Key_Code (Item.Key);
+                     Modifiers : constant Guikit.Input.Modifier_Set :=
+                       Glfw.Input.Keys.Codes.To_Modifiers (Item.Modifiers);
+                     Shift_Only : constant Guikit.Input.Modifier_Set :=
+                       [Guikit.Input.Shift_Key => True, others => False];
+                  begin
+                     if Item.Key = Glfw.Input.Keys.Escape then
+                        Pending_Escape := True;
+                     elsif Item.Key = Glfw.Input.Keys.Enter or else Item.Key = Glfw.Input.Keys.Numpad_Enter then
+                        Pending_Enter := True;
+                     elsif (Key = Guikit.Input.Key_V and then Guikit.Input.Control_Only (Modifiers))
+                       or else (Key = Guikit.Input.Key_Insert and then Modifiers = Shift_Only)
+                     then
+                        Guikit.Command_Palette.Paste (Palette, Glfw.Windows.Clipboard.Get (As_Window (Handle)));
+                     elsif Guikit.Command_Palette.Handle_Key (Palette, Key, Modifiers) then
+                        null;  --  the palette's own: a move or a deletion
+                     end if;
+                  end;
                when Guikit.Input.Pending.Button_Input =>
                   --  Hit-tested after the frame is drawn, against its rows,
                   --  where the button went down.
                   if Item.Button = Glfw.Input.Mouse.Left_Button and then Item.Pressed then
                      Pending_Click := True;
-                     Click_X := Integer (Glfw.Input.Mouse.Coordinate'Truncation (Item.X));
-                     Click_Y := Integer (Glfw.Input.Mouse.Coordinate'Truncation (Item.Y));
+                     Click_X := To_Frame (Handle, Integer (Glfw.Input.Mouse.Coordinate'Truncation (Item.X)));
+                     Click_Y := To_Frame (Handle, Integer (Glfw.Input.Mouse.Coordinate'Truncation (Item.Y)));
                   end if;
                when Guikit.Input.Pending.Scroll_Input =>
                   --  Wheel: scroll up moves the selection up, down moves it down.
@@ -343,6 +531,22 @@ begin
          end loop;
       end;
       exit when Pending_Escape;
+      --  Dismissed by clicking elsewhere, as by Escape.
+      exit when Handle.Lost_Focus;
+
+      if Follow_Scale (Handle, Text, Palette) then
+         Handle.Mark_Dirty;
+      end if;
+
+      --  Icons decoded since the last frame go into their rows.
+      declare
+         Changed : Boolean;
+      begin
+         Launcher.Model.Take_Loaded_Icons (M, Palette, Changed);
+         if Changed then
+            Handle.Mark_Dirty;
+         end if;
+      end;
 
       declare
          App : Launcher.Applications.Application;
@@ -392,11 +596,26 @@ begin
                   Launcher.Model.Record_Launch (M, App);
                   exit;
                end if;
+               --  Said where it was asked for, in the window, and on standard
+               --  error for whoever started the launcher from a terminal.
+               declare
+                  Failure : constant String :=
+                    Launcher.Messages.Text ("launch.failed", "app", To_String (App.Name));
+               begin
+                  Ada.Text_IO.Put_Line (Ada.Text_IO.Standard_Error, "launcher: " & Failure);
+                  Configure (Palette, Title => Failure);
+                  Showing_Failure := True;
+                  Failure_Text    := To_Unbounded_String (Failure);
+                  Handle.Mark_Dirty;
+               end;
             end if;
          end if;
       end;
    end loop;
 
+   --  An application launched or the launcher dismissed: icons nobody will
+   --  see are not decoded.
+   Launcher.Icons.Stop_Loading;
    Guikit.Vulkan.Shutdown (Vulkan);
    Glfw.Shutdown;
 end Launcher.Main;

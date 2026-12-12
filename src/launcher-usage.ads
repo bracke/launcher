@@ -13,6 +13,12 @@ private with Ada.Strings.Hash;
 --  of that name is launched: that one takes the count over, and it is removed,
 --  so the others of the same name start from nothing.
 --
+--  Two launchers can run at once, and each records its launch: the count is
+--  read from the file again and written back under a lock (Hostkit.Locks),
+--  so neither launch overwrites the other's. An id or a name holding a tab,
+--  a line end or a percent sign is stored with those percent-encoded, so it
+--  cannot split its line.
+--
 --  Stored as a small tab-separated file in the host's per-user state place:
 --  $XDG_STATE_HOME/launcher when that is set, else ~/.local/state/launcher on
 --  Linux and the host's application-data folder (Hostkit.Fs.
@@ -35,7 +41,10 @@ package Launcher.Usage is
    --  @return How many times the application has been launched (0 if never).
    function Count (S : Store; Id : String; Name : String) return Natural;
 
-   --  Increment an application's launch count and persist the store.
+   --  Increment an application's launch count and persist the store: the
+   --  counts on disk, which another launcher may have changed since S was
+   --  loaded, are read again under a lock, the launch is added to them, and
+   --  S becomes what was written.
    --
    --  @param S The usage store.
    --  @param Id The application's id.
@@ -46,6 +55,19 @@ package Launcher.Usage is
    --
    --  @return The usage file's path.
    function Usage_File return String;
+
+   --  A key as it is written: '%', TAB, LF and CR as %25, %09, %0A, %0D.
+   --
+   --  @param Key An application id or name.
+   --  @return Key with nothing that could split its line.
+   function Encode (Key : String) return String;
+
+   --  A key as it was before Encode; a '%' not followed by two hex digits is
+   --  kept as it is.
+   --
+   --  @param Text A key as written.
+   --  @return The key.
+   function Decode (Text : String) return String;
 
 private
 

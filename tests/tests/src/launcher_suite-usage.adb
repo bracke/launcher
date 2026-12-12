@@ -25,6 +25,8 @@ package body Launcher_Suite.Usage is
 
    procedure Test_Record_Count_And_Persist (T : in out AUnit.Test_Cases.Test_Case'Class);
    procedure Test_Name_Counts_Carry_Over (T : in out AUnit.Test_Cases.Test_Case'Class);
+   procedure Test_Two_Launchers (T : in out AUnit.Test_Cases.Test_Case'Class);
+   procedure Test_Keys_Are_Escaped (T : in out AUnit.Test_Cases.Test_Case'Class);
 
    overriding function Name (T : Usage_Test_Case) return AUnit.Message_String is
       pragma Unreferenced (T);
@@ -40,6 +42,10 @@ package body Launcher_Suite.Usage is
       AUnit.Test_Cases.Registration.Register_Routine
         (T, Test_Name_Counts_Carry_Over'Access,
          "a count from the old name-keyed file answers until one id of that name takes it over");
+      AUnit.Test_Cases.Registration.Register_Routine
+        (T, Test_Two_Launchers'Access, "two launchers' launches are both counted, neither overwrites the other");
+      AUnit.Test_Cases.Registration.Register_Routine
+        (T, Test_Keys_Are_Escaped'Access, "an id holding a tab, a line end or a percent sign keeps its own line");
    end Register_Tests;
 
    --  Run Body with XDG_STATE_HOME pointing at a fresh temporary folder, then
@@ -162,6 +168,62 @@ package body Launcher_Suite.Usage is
                  "the migrated count is saved under its id");
       end;
    end Name_Counts_Carry_Over;
+
+   procedure Two_Launchers (Base : String) is
+      pragma Unreferenced (Base);
+      --  Both loaded before either launched anything, as two launchers
+      --  open at once are.
+      First  : Launcher.Usage.Store := Launcher.Usage.Load;
+      Second : Launcher.Usage.Store := Launcher.Usage.Load;
+   begin
+      Launcher.Usage.Record_Launch (First, "firefox.desktop", "Firefox");
+      Launcher.Usage.Record_Launch (Second, "files.desktop", "Files");
+      Launcher.Usage.Record_Launch (Second, "firefox.desktop", "Firefox");
+      declare
+         Reloaded : constant Launcher.Usage.Store := Launcher.Usage.Load;
+      begin
+         Assert (Launcher.Usage.Count (Reloaded, "firefox.desktop", "Firefox") = 2,
+                 "both launchers' launches of one application are counted");
+         Assert (Launcher.Usage.Count (Reloaded, "files.desktop", "Files") = 1,
+                 "the second launcher's other launch is kept");
+      end;
+      Assert (Launcher.Usage.Count (Second, "firefox.desktop", "Firefox") = 2,
+              "the store is what was written");
+   end Two_Launchers;
+
+   procedure Keys_Are_Escaped (Base : String) is
+      pragma Unreferenced (Base);
+      Odd : constant String := "odd" & ASCII.HT & "id" & ASCII.LF & "1" & ASCII.CR & "%41";
+      S   : Launcher.Usage.Store := Launcher.Usage.Load;
+   begin
+      Assert (Launcher.Usage.Encode (Odd) = "odd%09id%0A1%0D%2541", "encoded");
+      Assert (Launcher.Usage.Decode (Launcher.Usage.Encode (Odd)) = Odd, "and back");
+      Assert (Launcher.Usage.Decode ("100%") = "100%" and then Launcher.Usage.Decode ("%zz") = "%zz",
+              "a '%' with no two hex digits after it is kept");
+      Launcher.Usage.Record_Launch (S, Odd, "Odd");
+      Launcher.Usage.Record_Launch (S, "plain.desktop", "Plain");
+      declare
+         Reloaded : constant Launcher.Usage.Store := Launcher.Usage.Load;
+      begin
+         Assert (Launcher.Usage.Count (Reloaded, Odd, "Odd") = 1, "the odd id reads back");
+         Assert (Launcher.Usage.Count (Reloaded, "plain.desktop", "Plain") = 1, "and its neighbour too");
+         Assert (Launcher.Usage.Count (Reloaded, "1", "1") = 0, "no line was split off it");
+      end;
+   end Keys_Are_Escaped;
+
+   procedure Test_Two_Launchers (T : in out AUnit.Test_Cases.Test_Case'Class) is
+      pragma Unreferenced (T);
+      procedure Run is new With_State_Home (Two_Launchers);
+   begin
+      Run;
+   end Test_Two_Launchers;
+
+   procedure Test_Keys_Are_Escaped (T : in out AUnit.Test_Cases.Test_Case'Class) is
+      pragma Unreferenced (T);
+      procedure Run is new With_State_Home (Keys_Are_Escaped);
+   begin
+      Run;
+   end Test_Keys_Are_Escaped;
 
    procedure Test_Record_Count_And_Persist (T : in out AUnit.Test_Cases.Test_Case'Class) is
       pragma Unreferenced (T);
