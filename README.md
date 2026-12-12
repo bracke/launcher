@@ -25,9 +25,9 @@ applications (`Launcher.Applications`: freedesktop Desktop Entry files read per
 the specification -- escapes, `Exec` quoting and field codes, `TryExec`,
 `OnlyShowIn`/`NotShowIn`, `Terminal`, `Path`, subfolder ids -- plus the Start
 Menu on Windows and the `.app` bundles on macOS (see "Windows and macOS" below),
-each started by argument vector or by the host, never through a shell), resolving +
-decoding their icons
-(`Launcher.Icons`, via gdk_pixbuf), the model + state (`Launcher.Model`),
+each started by argument vector or by the host, never through a shell), decoding their icons
+(`Launcher.Icons`: found in the user's icon theme by `Guikit.Icon_Themes`,
+decoded via gdk_pixbuf), the model + state (`Launcher.Model`),
 launch counts that float your most-used applications up (`Launcher.Usage`),
 font discovery (`Launcher.Fonts`), the message catalogue (`Launcher.Messages`),
 and the window + main loop (`Launcher.Main`).

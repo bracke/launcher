@@ -45,6 +45,12 @@ All notable changes to the launcher are recorded here. The format follows
   path. `tools/bin/release_check` reads the dependencies, pins, metadata and
   actions from `alire.toml` and requires `alire.release.toml` to match them,
   rather than checking a fixed list, and CI now runs it.
+- Icons are found as the desktop finds them (`Guikit.Icon_Themes`): in the
+  user's icon theme (GTK settings, or kdeglobals on KDE), the themes it
+  inherits from and hicolor, under every XDG data directory -- so a Flatpak's
+  exported icons are found -- by the theme's own index.theme sizes, then
+  unthemed pixmaps. Each folder is listed once instead of probing a few
+  hundred candidate paths per application, which also made `--list` faster.
 - CI runs the release check and the `--smoke` render gate on all three hosts
   (lavapipe software Vulkan, set up as files sets it up).
 

@@ -1,5 +1,7 @@
-with Ada.Directories;
-with Ada.Environment_Variables;
+with Ada.Containers;
+with Ada.Strings.Unbounded;
+
+with Hostkit.Fs;
 
 with Interfaces;
 with Interfaces.C;
@@ -10,8 +12,6 @@ with System;
 package body Launcher.Icons is
 
    use type System.Address;
-
-   type Const_String_Access is access constant String;
 
    function Gdk_Pixbuf_New_From_File_At_Size
      (Filename : Interfaces.C.Strings.chars_ptr;
@@ -33,103 +33,6 @@ package body Launcher.Icons is
      with Import, Convention => C, External_Name => "gdk_pixbuf_get_pixels";
    procedure G_Object_Unref (O : System.Address)
      with Import, Convention => C, External_Name => "g_object_unref";
-
-   function Env (Name, Default : String) return String is
-   begin
-      if Ada.Environment_Variables.Exists (Name)
-        and then Ada.Environment_Variables.Value (Name) /= ""
-      then
-         return Ada.Environment_Variables.Value (Name);
-      end if;
-      return Default;
-   end Env;
-
-   function Exists (Path : String) return Boolean is
-   begin
-      return Path /= "" and then Ada.Directories.Exists (Path);
-   exception
-      when others =>
-         return False;
-   end Exists;
-
-   Themes : constant array (1 .. 3) of Const_String_Access :=
-     [new String'("hicolor"), new String'("Adwaita"), new String'("breeze")];
-   Png_Sizes : constant array (1 .. 8) of Const_String_Access :=
-     [new String'("512x512"), new String'("256x256"), new String'("128x128"),
-      new String'("96x96"), new String'("64x64"), new String'("48x48"),
-      new String'("32x32"), new String'("24x24")];
-   Pixmap_Exts : constant array (1 .. 3) of Const_String_Access :=
-     [new String'(".png"), new String'(".svg"), new String'(".xpm")];
-   --  KDE/breeze uses <theme>/apps/<size>/<name> (category before a bare size),
-   --  the reverse of the freedesktop <theme>/<size>/apps/<name> layout.
-   Kde_Sizes : constant array (1 .. 6) of Const_String_Access :=
-     [new String'("64"), new String'("48"), new String'("32"),
-      new String'("24"), new String'("22"), new String'("16")];
-
-   --  Resolve an icon name to a file by scanning the XDG icon theme directories,
-   --  preferring a large PNG (always decodable) then a scalable SVG.
-   function Resolve (Name : String) return String is
-      Home      : constant String := Env ("HOME", "");
-      Data_Home : constant String :=
-        Env ("XDG_DATA_HOME", (if Home = "" then "" else Home & "/.local/share"));
-      Bases : constant array (1 .. 4) of Const_String_Access :=
-        [new String'((if Home = "" then "" else Home & "/.icons")),
-         new String'((if Data_Home = "" then "" else Data_Home & "/icons")),
-         new String'("/usr/local/share/icons"),
-         new String'("/usr/share/icons")];
-   begin
-      for Base of Bases loop
-         if Base.all /= "" then
-            for Theme of Themes loop
-               for Size of Png_Sizes loop
-                  declare
-                     Png : constant String :=
-                       Base.all & "/" & Theme.all & "/" & Size.all & "/apps/" & Name & ".png";
-                  begin
-                     if Exists (Png) then
-                        return Png;
-                     end if;
-                  end;
-               end loop;
-               declare
-                  Svg : constant String :=
-                    Base.all & "/" & Theme.all & "/scalable/apps/" & Name & ".svg";
-               begin
-                  if Exists (Svg) then
-                     return Svg;
-                  end if;
-               end;
-               --  KDE/breeze layout: <theme>/apps/<size>/<name>.{svg,png}.
-               for Size of Kde_Sizes loop
-                  declare
-                     Kde_Svg : constant String :=
-                       Base.all & "/" & Theme.all & "/apps/" & Size.all & "/" & Name & ".svg";
-                     Kde_Png : constant String :=
-                       Base.all & "/" & Theme.all & "/apps/" & Size.all & "/" & Name & ".png";
-                  begin
-                     if Exists (Kde_Svg) then
-                        return Kde_Svg;
-                     elsif Exists (Kde_Png) then
-                        return Kde_Png;
-                     end if;
-                  end;
-               end loop;
-            end loop;
-         end if;
-      end loop;
-
-      --  Legacy pixmaps (flat, no theme/size structure).
-      for Ext of Pixmap_Exts loop
-         declare
-            Pixmap : constant String := "/usr/share/pixmaps/" & Name & Ext.all;
-         begin
-            if Exists (Pixmap) then
-               return Pixmap;
-            end if;
-         end;
-      end loop;
-      return "";
-   end Resolve;
 
    function Load_Pixbuf (Path : String; Size : Positive) return Loaded_Icon is
       Result : Loaded_Icon;
@@ -157,6 +60,7 @@ package body Launcher.Icons is
          Rgba   : Guikit.Shared_Bytes.Byte_Vectors.Vector;
       begin
          if W > 0 and then H > 0 and then N >= 3 and then Stride >= W * N then
+            Rgba.Reserve_Capacity (Ada.Containers.Count_Type (W * H * 4));
             for Y in 0 .. H - 1 loop
                for X in 0 .. W - 1 loop
                   declare
@@ -185,11 +89,25 @@ package body Launcher.Icons is
          return (Width => 0, Height => 0, Pixels => Guikit.Shared_Bytes.Empty);
    end Load_Pixbuf;
 
-   function Load (Icon : String; Size : Positive) return Loaded_Icon is
-      Path : constant String :=
-        (if Icon = "" then ""
-         elsif Icon (Icon'First) = '/' then (if Exists (Icon) then Icon else "")
-         else Resolve (Icon));
+   procedure Open_Themes (Themes : in out Guikit.Icon_Themes.Resolver) is
+      Data : Guikit.Icon_Themes.Path_List;
+   begin
+      for Folder of Hostkit.Fs.Application_Data_Directories loop
+         Data.Append (Ada.Strings.Unbounded.To_String (Folder));
+      end loop;
+      Guikit.Icon_Themes.Open
+        (Themes,
+         Theme            => Guikit.Icon_Themes.Default_Theme_Name,
+         Base_Directories => Guikit.Icon_Themes.Base_Directories (Hostkit.Fs.Home_Directory, Data));
+   end Open_Themes;
+
+   function Load
+     (Themes : in out Guikit.Icon_Themes.Resolver;
+      Icon   : String;
+      Size   : Positive)
+      return Loaded_Icon
+   is
+      Path : constant String := Themes.Find (Icon, Size);
    begin
       if Path = "" then
          return (Width => 0, Height => 0, Pixels => Guikit.Shared_Bytes.Empty);

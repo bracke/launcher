@@ -2,6 +2,8 @@ with Ada.Characters.Handling;
 with Ada.Containers.Vectors;
 with Ada.Strings.Unbounded;
 
+with Guikit.Icon_Themes;
+
 package body Launcher.Model is
    use Ada.Strings.Unbounded;
 
@@ -63,9 +65,14 @@ package body Launcher.Model is
       Applications.Application_Vectors.Move (Target => M.Apps, Source => Sorted);
 
       M.Icons.Clear;
-      for A of M.Apps loop
-         M.Icons.Append (Launcher.Icons.Load (To_String (A.Icon), Icon_Pixel_Size));
-      end loop;
+      declare
+         Themes : Guikit.Icon_Themes.Resolver;
+      begin
+         Launcher.Icons.Open_Themes (Themes);
+         for A of M.Apps loop
+            M.Icons.Append (Launcher.Icons.Load (Themes, To_String (A.Icon), Icon_Pixel_Size));
+         end loop;
+      end;
    end Load;
 
    function Commands (M : State) return Guikit.Command_Palette.Command_Vectors.Vector is
