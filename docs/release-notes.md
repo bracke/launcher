@@ -5,6 +5,13 @@ All notable changes to the launcher are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Moving the pointer out of the window drops the hover highlight on the result
+  rows. On Wayland the row last under the pointer stayed highlighted, since no
+  motion is reported outside the window; guikit's window now forgets the
+  pointer when the window system reports it left.
+
 ## [0.1.0] - 2026-12-13
 
 - The catalogue code is guikit's `Guikit.Localization`, shared with files,

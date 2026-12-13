@@ -456,6 +456,8 @@ begin
    Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Mouse_Button);
    Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Mouse_Position);
    Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Mouse_Scroll);
+   --  Leaving the window clears the hover (Guikit.Input.Pending.Mouse_Entered).
+   Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Mouse_Enter);
    Glfw.Windows.Show (As_Window (Handle));
 
    --  Headless render check: render a few frames and confirm the frame drew.
