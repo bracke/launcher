@@ -16,6 +16,14 @@ All notable changes to the launcher are recorded here. The format follows
   GLFW, the Vulkan loader and MoltenVK. None is signed by a paid
   certificate. They are built by `tools/package_installers`, an Ada program
   on project_tools' `Project_Tools.Packaging`.
+- What goes wrong is also written to a log file, since a launcher started
+  from a menu has no visible standard error on Windows or macOS: an
+  application that would not start, no usable font, icon loading that
+  stopped, and a crash with its traceback (`Guikit.Error_Log`). The file is
+  `launcher/launcher.log` in `~/.local/state` (or `$XDG_STATE_HOME`) on
+  Linux, `~/Library/Logs` on macOS and `%LOCALAPPDATA%` on Windows
+  (`Hostkit.Fs.Log_Directory`); it is made only when there is something to
+  say, and moved aside to `launcher.old.log` past 1 MiB.
 - On Windows the launcher is linked for the GUI subsystem, so starting it
   from the Start menu or a shortcut opens no console window beside its own,
   not even for a moment. Started from a shell, `--help`, `--list` and errors

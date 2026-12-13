@@ -61,3 +61,16 @@ downloaded copy. Clear the quarantine flag once, in the unpacked folder:
 
 The Apple silicon build needs Homebrew in `/opt/homebrew`, the Intel build in
 `/usr/local`: their default places.
+
+## When something goes wrong
+
+Started from a menu, the launcher has no terminal to report to. What goes
+wrong -- an application that would not start, missing fonts, a crash -- is
+written to a log file, made only when there is something in it:
+
+- Linux: `~/.local/state/launcher/launcher.log` (under `$XDG_STATE_HOME`
+  when that is set)
+- macOS: `~/Library/Logs/launcher/launcher.log`, also listed in Console.app
+- Windows: `%LOCALAPPDATA%\launcher\launcher.log`
+
+Past 1 MiB it is moved aside to `launcher.old.log`.

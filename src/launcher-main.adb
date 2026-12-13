@@ -13,6 +13,7 @@ with Glfw.Windows.Content_Scale;
 with Guikit.Command_Palette;
 with Guikit.Display_Scale;
 with Guikit.Draw;
+with Guikit.Error_Log;
 with Guikit.Input.Pending;
 with Guikit.Layout;
 with Guikit.Text;
@@ -20,6 +21,7 @@ with Guikit.Utf8;
 with Guikit.Vulkan;
 
 with Hostkit.Console;
+with Hostkit.Fs;
 
 with Launcher.Applications;
 with Launcher.Folding;
@@ -336,6 +338,10 @@ begin
    --  window opens beside it; this gives --help, --list and errors the console
    --  of the shell it was run from, when there is one.
    Hostkit.Console.Attach_To_Parent_Console;
+   --  Started from a menu, standard error goes nowhere on Windows and macOS:
+   --  what goes wrong is also written to the host's log folder, as
+   --  launcher/launcher.log (made only when there is something to say).
+   Guikit.Error_Log.Open (Hostkit.Fs.Log_Directory, "launcher");
    Launcher.Folding.Locate_Data;
    case Options.What is
       when Launcher.Options.Help =>
@@ -399,6 +405,7 @@ begin
       --  Nothing to draw text with: say so, and fail, rather than vanish --
       --  a --smoke run that exits 0 here would pass without rendering.
       Ada.Text_IO.Put_Line (Ada.Text_IO.Standard_Error, "launcher: no usable font was found");
+      Guikit.Error_Log.Write ("no usable font was found; the launcher cannot draw its window");
       Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
       return;
    end if;
@@ -610,6 +617,7 @@ begin
                     Launcher.Messages.Text ("launch.failed", "app", To_String (App.Name));
                begin
                   Ada.Text_IO.Put_Line (Ada.Text_IO.Standard_Error, "launcher: " & Failure);
+                  Guikit.Error_Log.Write (Failure & " (" & To_String (App.Exec) & ")");
                   Configure (Palette, Title => Failure);
                   Showing_Failure := True;
                   Failure_Text    := To_Unbounded_String (Failure);
@@ -625,4 +633,10 @@ begin
    Launcher.Icons.Stop_Loading;
    Guikit.Vulkan.Shutdown (Vulkan);
    Glfw.Shutdown;
+exception
+   --  A crash: written to the log, where a launcher started from a menu can
+   --  still be asked what happened, then raised on to end the program.
+   when Error : others =>
+      Guikit.Error_Log.Write_Exception (Error, "the launcher stopped");
+      raise;
 end Launcher.Main;
