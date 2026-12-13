@@ -5,6 +5,11 @@ All notable changes to the launcher are recorded here. The format follows
 
 ## [Unreleased]
 
+- CI packages the release build for Linux, Windows and macOS (Apple silicon
+  and Intel) on every push to `main`, and a `v*` tag matching `alire.toml`'s
+  version publishes the packages as a GitHub release. On Windows GLFW and
+  the other DLLs travel with the program; elsewhere `INSTALL.md` names the
+  packages to install.
 - Icons are decoded in Ada by the sibling crate `imagelib` (PNG, SVG and
   SVGZ, XPM, and more) instead of the system gdk-pixbuf library, which the
   launcher no longer links: nothing beyond Vulkan has to be installed to build

@@ -56,6 +56,19 @@ such as `Utilities` or a vendor's own folder, down to three folders deep, never
 into a bundle or other package -- and in `/System/Applications` and its
 `Utilities`. Each is started with `open`.
 
+## Download
+
+Ready-built packages for Linux (x86_64), Windows (x86_64) and macOS (Apple
+silicon and Intel) are attached to each
+[GitHub release](https://github.com/bracke/launcher/releases). Every CI run on
+`main` also leaves them as downloadable artifacts of that run. Each archive
+holds `bin/launcher`, its `share/` data and `INSTALL.md`, which lists the
+libraries each system needs (GLFW and a Vulkan driver).
+
+To publish a release, set `version` in `alire.toml` and push a matching tag,
+such as `v0.1.0`; CI builds all four packages and publishes the release once
+every platform has passed.
+
 ## Build & run
 
 This repository must be built and validated with Alire GNAT 15. The root, tests,
