@@ -5,6 +5,8 @@ All notable changes to the launcher are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-13
+
 - The catalogue code is guikit's `Guikit.Localization`, shared with files,
   archive and search, instead of `messages`' `Program_Catalog`. Nothing
   visible changes: `--help`, `--version` and an unknown option print the
