@@ -267,13 +267,16 @@ begin
 
    --  Required release artifacts. share/ is installed beside bin/ (launcher.gpr's
    --  Install package): the catalogue, and the i18n data the post-build actions
-   --  bundle into it, which the messages crate formats from at run time.
+   --  bundle into it, which the search folds with at run time.
    Project_Tools.Release_Checks.Require_File (Checker, "alire.toml");
    Project_Tools.Release_Checks.Require_File (Checker, "alire.release.toml");
    Project_Tools.Release_Checks.Require_File (Checker, "README.md");
    Project_Tools.Release_Checks.Require_File (Checker, "docs/release-notes.md");
    Project_Tools.Release_Checks.Require_File (Checker, "share/launcher.catalog");
    Project_Tools.Release_Checks.Require_Directory (Checker, "share/i18n");
+   --  The one data set launcher reads (NFC for its search); the bundler
+   --  copies only that, so a missing file means the bundle step failed.
+   Project_Tools.Release_Checks.Require_File (Checker, "share/i18n/normalization.i18ndata");
    Require_Alire_GNAT_15;
 
    --  The release manifest must be publishable: pin-free, named "launcher",

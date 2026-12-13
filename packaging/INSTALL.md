@@ -3,8 +3,9 @@
 This archive holds a ready-built launcher:
 
 - `bin/launcher` (`bin\launcher.exe` on Windows): the program.
-- `share/`: its message catalogue and locale data. Keep it next to `bin/`:
-  the program looks for `share/` one level above its own folder.
+- `share/`: its message catalogue and the Unicode data its search uses. Keep
+  it next to `bin/`: the program looks for `share/` one level above its own
+  folder.
 
 Unpack the archive anywhere, for example `~/.local/opt/launcher` or
 `C:\Program Files\launcher`, and start `bin/launcher`. Run

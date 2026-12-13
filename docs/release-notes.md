@@ -10,6 +10,9 @@ All notable changes to the launcher are recorded here. The format follows
   version publishes the packages as a GitHub release. On Windows GLFW and
   the other DLLs travel with the program; elsewhere `INSTALL.md` names the
   packages to install.
+- Only the i18n data the launcher reads is bundled into `share/i18n`:
+  normalization, for the search's NFC (110 KB instead of the whole 313 MB
+  tree). A package is now about 7 MB instead of 49 MB.
 - Icons are decoded in Ada by the sibling crate `imagelib` (PNG, SVG and
   SVGZ, XPM, and more) instead of the system gdk-pixbuf library, which the
   launcher no longer links: nothing beyond Vulkan has to be installed to build

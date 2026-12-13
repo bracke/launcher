@@ -1,9 +1,15 @@
---  Bundle the i18n dependency's generated locale data (share/i18n) into this
---  crate's share tree, so a deployed bin/launcher finds it at Exe/../share/i18n.
---  The load-only i18n serves formatting from those files at runtime; i18n ships
---  no committed data (its own pre-build action regenerates share/i18n from the
---  pinned CLDR subset), so this copies the freshly generated tree from wherever
---  Alire resolved i18n to.
+--  Bundle the part of the i18n dependency's generated locale data (share/i18n)
+--  that launcher reads into this crate's share tree, so a deployed bin/launcher
+--  finds it at Exe/../share/i18n. i18n ships no committed data (its own
+--  pre-build action regenerates share/i18n from the pinned CLDR subset), so
+--  this copies the freshly generated files from wherever Alire resolved i18n to.
+--
+--  launcher reads one data set: normalization, for the NFC its search folds
+--  with (Launcher.Folding). Its catalogue formats only plain text arguments,
+--  so none of the formatting data (calendars, units, currencies, zones...) is
+--  ever opened; the whole tree is about 313 MB, normalization 110 KB. i18n
+--  resolves each data set on its own, so the others' absence costs nothing.
+--  Add a name to Needed when launcher starts using another data set.
 --
 --  Its own standalone project (tools/i18n_bundle/bundle_i18n_data.gpr) so it
 --  builds with plain gprbuild and stays out of the app's bin; the launcher
@@ -24,7 +30,13 @@ with GNAT.OS_Lib;
 procedure Bundle_I18n_Data is
 
    Dest   : constant String := "share/i18n";
+   --  Present in every generated tree: how a source tree is recognised.
    Marker : constant String := "formats.i18ndata";
+
+   --  The data sets launcher reads, as i18n names its files.
+   type Name_Access is access constant String;
+   Normalization : aliased constant String := "normalization.i18ndata";
+   Needed : constant array (Positive range <>) of Name_Access := [Normalization'Access];
 
    function File_Present (Path : String) return Boolean is
      (Exists (Path) and then Kind (Path) = Ordinary_File);
@@ -96,28 +108,39 @@ procedure Bundle_I18n_Data is
       return "";
    end Find_Source;
 
-   procedure Copy_Tree (Source, Target : String) is
+   --  How many entries Dir holds, "." and ".." aside.
+   function Entry_Count (Dir : String) return Natural is
       Search : Search_Type;
       Item   : Directory_Entry_Type;
+      Count  : Natural := 0;
    begin
-      Create_Path (Target);
-      Start_Search (Search, Source, "");
+      Start_Search (Search, Dir, "");
       while More_Entries (Search) loop
          Get_Next_Entry (Search, Item);
-         declare
-            Name : constant String := Simple_Name (Item);
-         begin
-            if Name /= "." and then Name /= ".." then
-               if Kind (Item) = Directory then
-                  Copy_Tree (Full_Name (Item), Target & "/" & Name);
-               else
-                  Copy_File (Full_Name (Item), Target & "/" & Name);
-               end if;
-            end if;
-         end;
+         if Simple_Name (Item) /= "." and then Simple_Name (Item) /= ".." then
+            Count := Count + 1;
+         end if;
       end loop;
       End_Search (Search);
-   end Copy_Tree;
+      return Count;
+   end Entry_Count;
+
+   --  Whether Dest already holds exactly the Needed files, each at least as
+   --  new as its source; an older, whole-tree bundle does not qualify.
+   function Up_To_Date (Source : String) return Boolean is
+   begin
+      if not Exists (Dest) or else Kind (Dest) /= Directory or else Entry_Count (Dest) /= Needed'Length then
+         return False;
+      end if;
+      for Name of Needed loop
+         if not File_Present (Dest & "/" & Name.all)
+           or else Modification_Time (Source & "/" & Name.all) > Modification_Time (Dest & "/" & Name.all)
+         then
+            return False;
+         end if;
+      end loop;
+      return True;
+   end Up_To_Date;
 
    Source : constant String := Find_Source;
 
@@ -135,17 +158,25 @@ begin
       return;
    end if;
 
-   --  Idempotent: skip when the bundled marker is at least as new as the source.
-   if File_Present (Dest & "/" & Marker)
-     and then Modification_Time (Source & "/" & Marker)
-                <= Modification_Time (Dest & "/" & Marker)
-   then
+   for Name of Needed loop
+      if not File_Present (Source & "/" & Name.all) then
+         Put_Line
+           (Standard_Error, "bundle_i18n_data: " & Source & "/" & Name.all & " not found; locale data NOT bundled");
+         return;
+      end if;
+   end loop;
+
+   --  Idempotent: nothing to do when the bundle is already current.
+   if Up_To_Date (Source) then
       return;
    end if;
 
    if Exists (Dest) then
       Delete_Tree (Dest);
    end if;
-   Copy_Tree (Source, Dest);
-   Put_Line ("bundle_i18n_data: bundled " & Source & " -> " & Dest);
+   Create_Path (Dest);
+   for Name of Needed loop
+      Copy_File (Source & "/" & Name.all, Dest & "/" & Name.all);
+   end loop;
+   Put_Line ("bundle_i18n_data: bundled" & Needed'Length'Image & " data set(s) from " & Source & " -> " & Dest);
 end Bundle_I18n_Data;

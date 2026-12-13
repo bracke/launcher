@@ -16,9 +16,9 @@ procedure Launcher_Release_Check is
 begin
    Require_File ("../README.md");
    Require_File ("../share/launcher.catalog");
-   --  The build bundles the load-only i18n data into share/i18n (tools/i18n_bundle);
-   --  launcher renders its catalog through the messages crate, which needs it.
-   Require_File ("../share/i18n/formats.i18ndata");
+   --  The build bundles the one i18n data set launcher reads into share/i18n
+   --  (tools/i18n_bundle): normalization, the NFC its search folds with.
+   Require_File ("../share/i18n/normalization.i18ndata");
    Require_File ("tests/src/launcher_suite.adb");
 
    if Errors > 0 then
