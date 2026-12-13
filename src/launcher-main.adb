@@ -332,9 +332,10 @@ procedure Launcher.Main is
    use type Launcher.Options.Mode;
 
 begin
-   --  Started from the Start menu, Windows gives the launcher a console window
-   --  of its own beside its real one; give it up. A shell's console is kept.
-   Hostkit.Console.Release_Unshared_Console;
+   --  On Windows the launcher is linked for the GUI subsystem, so no console
+   --  window opens beside it; this gives --help, --list and errors the console
+   --  of the shell it was run from, when there is one.
+   Hostkit.Console.Attach_To_Parent_Console;
    Launcher.Folding.Locate_Data;
    case Options.What is
       when Launcher.Options.Help =>

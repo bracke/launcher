@@ -90,12 +90,12 @@ jobs:
             echo "::error::could not fetch ${owner}/${name} at ${revision}"
             return 1
           }
-          clone_at project_tools e8316542f6e9f23a11b184d8679c63d43ae69bb9
+          clone_at project_tools 8b56832c04705b9c9c86c0be66e16f9d506464d9
           clone_at i18n 21d4d191f1d90a16248b71dfc54b4384502cf658
           clone_at messages 23a25ad82d56797fb12465698995e39b67219063
           clone_at textrender c8743be1f681aadc0d516cd14945bef573119512
           clone_at guikit 4301e7038c76e0244a091db9e55df1e17ea4fbcf
-          clone_at hostkit 19f2a78217ad964d014cf523e44e56c75f248b02
+          clone_at hostkit cb5a31d4d6f3d2bc788a61f4601d778166ae692d
           clone_at zlib e2a66961dc1ebb9d90433160a43f78f52f8db9e1
           # imagelib decodes the icons (PNG, SVG, XPM...) in Ada; jpeglib and
           # giflib are its codecs for those two formats.

@@ -40,7 +40,11 @@ project Launcher is
             for Default_Switches ("Ada") use
               ("-lvulkan-1",
                --  ShellExecuteW, which starts a Start Menu shortcut.
-               "-lshell32");
+               "-lshell32",
+               --  The GUI subsystem: Windows opens no console window beside
+               --  the launcher's own. Launcher.Main connects the standard
+               --  streams to the shell's console (Hostkit.Console).
+               "-mwindows");
          when others =>
             for Default_Switches ("Ada") use
               ("-lvulkan");
