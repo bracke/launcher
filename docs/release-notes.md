@@ -5,6 +5,11 @@ All notable changes to the launcher are recorded here. The format follows
 
 ## [Unreleased]
 
+- The catalogue code is guikit's `Guikit.Localization`, shared with files,
+  archive and search, instead of `messages`' `Program_Catalog`. Nothing
+  visible changes: `--help`, `--version` and an unknown option print the
+  same bytes in eight locales, from the build tree and from an installed
+  copy.
 - The launcher has an icon: a magnifying glass over a grid of app tiles,
   one SVG (`share/icons/hicolor/scalable/apps/launcher.svg`). The Linux
   packages install it and the menu entry names it; `launcher.exe` carries
