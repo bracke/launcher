@@ -19,6 +19,8 @@ with Guikit.Text;
 with Guikit.Utf8;
 with Guikit.Vulkan;
 
+with Hostkit.Console;
+
 with Launcher.Applications;
 with Launcher.Folding;
 with Launcher.Fonts;
@@ -330,6 +332,9 @@ procedure Launcher.Main is
    use type Launcher.Options.Mode;
 
 begin
+   --  Started from the Start menu, Windows gives the launcher a console window
+   --  of its own beside its real one; give it up. A shell's console is kept.
+   Hostkit.Console.Release_Unshared_Console;
    Launcher.Folding.Locate_Data;
    case Options.What is
       when Launcher.Options.Help =>

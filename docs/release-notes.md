@@ -16,6 +16,10 @@ All notable changes to the launcher are recorded here. The format follows
   GLFW, the Vulkan loader and MoltenVK. None is signed by a paid
   certificate. They are built by `tools/package_installers`, an Ada program
   on project_tools' `Project_Tools.Packaging`.
+- On Windows, started from the Start menu or a shortcut, the launcher no
+  longer keeps a console window open beside its own
+  (`Hostkit.Console.Release_Unshared_Console`); started from a shell it still
+  prints there.
 - The i18n data is found from the program's real location, so the launcher
   started through `PATH` or a symlink (as `/usr/bin/launcher` is) still has it.
 - Only the i18n data the launcher reads is bundled into `share/i18n`:
