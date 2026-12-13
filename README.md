@@ -60,10 +60,22 @@ into a bundle or other package -- and in `/System/Applications` and its
 
 Ready-built packages for Linux (x86_64), Windows (x86_64) and macOS (Apple
 silicon and Intel) are attached to each
-[GitHub release](https://github.com/bracke/launcher/releases). Every CI run on
-`main` also leaves them as downloadable artifacts of that run. Each archive
-holds `bin/launcher`, its `share/` data and `INSTALL.md`, which lists the
-libraries each system needs (GLFW and a Vulkan driver).
+[GitHub release](https://github.com/bracke/launcher/releases), and every CI run
+on `main` leaves them as downloadable artifacts of that run:
+
+- a `.deb` and an `.rpm` for Linux, which install to `/opt/launcher` and pull in
+  GLFW and the Vulkan loader;
+- a setup program for Windows (`-setup.exe`), with a Start menu entry and an
+  uninstaller;
+- a `.dmg` for macOS holding `Launcher.app`, which carries GLFW, the Vulkan
+  loader and MoltenVK, so it needs nothing from Homebrew;
+- a plain archive for each (`.tar.gz`, or `.zip` on Windows) holding
+  `bin/launcher`, its `share/` data and `INSTALL.md`, which lists the libraries
+  each system needs.
+
+None is signed by a paid certificate, so Windows SmartScreen and macOS
+Gatekeeper ask once before a downloaded copy runs; `INSTALL.md` says how to let
+it. The packaging scripts are in `packaging/`.
 
 To publish a release, set `version` in `alire.toml` and push a matching tag,
 such as `v0.1.0`; CI builds all four packages and publishes the release once

@@ -330,6 +330,7 @@ procedure Launcher.Main is
    use type Launcher.Options.Mode;
 
 begin
+   Launcher.Folding.Locate_Data;
    case Options.What is
       when Launcher.Options.Help =>
          Ada.Text_IO.Put_Line (Launcher.Messages.Text ("cli.usage"));

@@ -1,4 +1,7 @@
+with I18N.Data_Store;
 with I18N.Normalization;
+
+with Hostkit.Resources;
 
 with Guikit.Unicode_Folding;
 
@@ -12,5 +15,13 @@ package body Launcher.Folding is
    package Unicode is new Guikit.Unicode_Folding (Compose);
 
    function Fold_Case (Text : String) return String renames Unicode.Fold_Case;
+
+   procedure Locate_Data is
+      Directory : constant String := Hostkit.Resources.Beside_Executable ("share/i18n");
+   begin
+      if Directory /= "" then
+         I18N.Data_Store.Configure_Data_Dir (Directory);
+      end if;
+   end Locate_Data;
 
 end Launcher.Folding;

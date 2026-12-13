@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Launcher
+Comment=Search for an installed application and start it
+Exec=launcher
+Terminal=false
+Categories=Utility;
+Keywords=launcher;run;start;search;applications;
+StartupNotify=false

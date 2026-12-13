@@ -10,6 +10,13 @@ All notable changes to the launcher are recorded here. The format follows
   version publishes the packages as a GitHub release. On Windows GLFW and
   the other DLLs travel with the program; elsewhere `INSTALL.md` names the
   packages to install.
+- Installers alongside the archives: a `.deb` and an `.rpm` (installing to
+  `/opt/launcher`, with their dependencies read from the binary), a Windows
+  setup program (Inno Setup) and a macOS `.dmg` whose `Launcher.app` carries
+  GLFW, the Vulkan loader and MoltenVK. None is signed by a paid
+  certificate.
+- The i18n data is found from the program's real location, so the launcher
+  started through `PATH` or a symlink (as `/usr/bin/launcher` is) still has it.
 - Only the i18n data the launcher reads is bundled into `share/i18n`:
   normalization, for the search's NFC (110 KB instead of the whole 313 MB
   tree). A package is now about 7 MB instead of 49 MB.

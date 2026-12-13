@@ -1,6 +1,25 @@
 # Installing launcher
 
-This archive holds a ready-built launcher:
+Each release offers installers as well as plain archives:
+
+- **Linux:** `launcher-VERSION-linux-x86_64.deb` (Debian, Ubuntu) or `.rpm`
+  (Fedora, openSUSE). Install it with your package manager, e.g.
+  `sudo apt install ./launcher-VERSION-linux-x86_64.deb`; it pulls in GLFW and
+  the Vulkan loader, puts the program in `/opt/launcher` with `launcher` on
+  your PATH, and adds it to the applications menu.
+- **Windows:** `launcher-VERSION-windows-x86_64-setup.exe` installs it, for
+  you alone or for everyone, with a Start menu entry and an uninstaller.
+- **macOS:** `launcher-VERSION-macos-arm64.dmg` (Apple silicon) or
+  `macos-x86_64.dmg` (Intel). Drag Launcher to Applications. It carries every
+  library it needs, so Homebrew is not required.
+
+None of them is signed by a paid certificate, so Windows and macOS ask once
+before running a downloaded copy: on Windows choose "More info", then "Run
+anyway"; on macOS open it, then choose "Open Anyway" under System Settings,
+Privacy & Security.
+
+The rest of this file is about the plain archive, which this file comes in.
+It holds a ready-built launcher:
 
 - `bin/launcher` (`bin\launcher.exe` on Windows): the program.
 - `share/`: its message catalogue and the Unicode data its search uses. Keep
