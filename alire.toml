@@ -77,5 +77,12 @@ command = ["gprbuild", "-P", "tools/i18n_bundle/bundle_i18n_data.gpr", "-p", "-q
 type = "post-build"
 command = ["tools/i18n_bundle/bin/bundle_i18n_data"]
 
+# On Windows, launcher.exe carries its icon (packaging/windows/launcher.ico,
+# made by tools/bin/make_icons) as a resource: windres, part of the GNAT
+# toolchain there, compiles launcher.rc into the object launcher.gpr links.
+[[actions.'case(os)'.windows]]
+type = "pre-build"
+command = ["windres", "--include-dir", "packaging/windows", "packaging/windows/launcher.rc", "-O", "coff", "-o", "packaging/windows/launcher-icon.o"]
+
 [build-profiles]
 "*" = "development"

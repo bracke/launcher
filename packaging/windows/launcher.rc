@@ -1,0 +1,6 @@
+// launcher.exe's icon: Explorer, the Start menu and shortcuts show its first
+// icon resource, and GLFW gives the window the one named GLFW_ICON -- this
+// one, at every size the .ico holds. The Windows build compiles this with windres
+// (alire.toml's pre-build action, run from the repository root) into
+// packaging/windows/launcher-icon.o, which launcher.gpr links.
+GLFW_ICON ICON "launcher.ico"

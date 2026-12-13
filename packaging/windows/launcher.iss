@@ -46,6 +46,9 @@ PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 UninstallDisplayIcon={app}\bin\launcher.exe
+; The setup program's own icon, the one launcher.exe carries (relative to
+; this script).
+SetupIconFile=launcher.ico
 OutputDir={#OutputDir}
 OutputBaseFilename={#OutputName}
 Compression=lzma2

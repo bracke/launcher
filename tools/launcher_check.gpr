@@ -5,7 +5,7 @@ project Launcher_Check is
    for Object_Dir use "obj/" & Launcher_Check_Config.Build_Profile;
    for Create_Missing_Dirs use "True";
    for Exec_Dir use "bin";
-   for Main use ("release_check.adb", "package_installers.adb");
+   for Main use ("release_check.adb", "package_installers.adb", "make_icons.adb");
 
    package Compiler is
       for Default_Switches ("Ada") use
@@ -26,6 +26,7 @@ project Launcher_Check is
    package Builder is
       for Executable ("release_check.adb") use "release_check";
       for Executable ("package_installers.adb") use "package_installers";
+      for Executable ("make_icons.adb") use "make_icons";
    end Builder;
 
 end Launcher_Check;

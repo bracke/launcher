@@ -6,6 +6,8 @@ with Ada.Strings.Unbounded;
 with Ada.Text_IO;
 
 with Project_Tools.Alire_Manifests;
+with Imagelib;
+with Launcher_Icons;
 with Project_Tools.Files;
 with Project_Tools.Release_Checks;
 with Project_Tools.Text;
@@ -42,8 +44,9 @@ procedure Release_Check is
 
    --  What a manifest says, by section: the top-level keys with their values as
    --  written, each [[depends-on]] crate with its version constraint, each
-   --  [[pins]] crate with its pin, and the command of each [[actions]] entry
-   --  (keyed by its type and command, so two manifests compare as sets).
+   --  [[pins]] crate with its pin, and the command of each [[actions]] entry,
+   --  a conditional one ([[actions.'case(os)'.windows]]) included (keyed by
+   --  its table, type and command, so two manifests compare as sets).
    type Manifest is record
       Top_Level    : String_Maps.Map;
       Dependencies : String_Maps.Map;
@@ -90,11 +93,11 @@ procedure Release_Check is
                Result.Dependencies.Include (Key, Value);
             elsif Section = "[[pins]]" then
                Result.Pins.Include (Key, Value);
-            elsif Section = "[[actions]]" then
+            elsif Ada.Strings.Fixed.Index (To_String (Section), "[[actions") = 1 then
                if Key = "type" then
                   Action_Type := To_Unbounded_String (Value);
                elsif Key = "command" then
-                  Result.Actions.Include (To_String (Action_Type) & " " & Value, Value);
+                  Result.Actions.Include (To_String (Section) & " " & To_String (Action_Type) & " " & Value, Value);
                end if;
             end if;
          end;
@@ -227,7 +230,8 @@ procedure Release_Check is
                Mismatch ("alire.toml pins " & Crate & " to " & String_Maps.Element (C) & ", not " & Expected);
             end if;
             if Dev.Dependencies.Contains (Crate)
-              and then Rel.Dependencies.Contains (Crate) and then Rel.Dependencies.Element (Crate) /= """*""" then
+              and then Rel.Dependencies.Contains (Crate) and then Rel.Dependencies.Element (Crate) /= """*"""
+            then
                Mismatch ("alire.release.toml constrains the pinned crate " & Crate & " to "
                          & Rel.Dependencies.Element (Crate) & ", not ""*""");
             end if;
@@ -288,6 +292,24 @@ begin
 
    Require_No_Relative_Withs ("launcher.gpr");
    Require_No_Relative_Withs ("tests/launcher_tests.gpr");
+
+   --  The icons the packages ship must be what the drawing gives: an edit to
+   --  the SVG without tools/bin/make_icons would ship the old picture on
+   --  Windows and macOS only.
+   Project_Tools.Release_Checks.Require_File (Checker, Launcher_Icons.Drawing);
+   declare
+      use type Imagelib.Byte_Array;
+   begin
+      if Launcher_Icons.Read (Root & "/" & Launcher_Icons.Windows_File) /= Launcher_Icons.Windows_Icon (Root)
+      then
+         Mismatch (Launcher_Icons.Windows_File & " is not what " & Launcher_Icons.Drawing
+                   & " gives; run tools/bin/make_icons");
+      end if;
+      if Launcher_Icons.Read (Root & "/" & Launcher_Icons.Mac_File) /= Launcher_Icons.Mac_Icon (Root) then
+         Mismatch (Launcher_Icons.Mac_File & " is not what " & Launcher_Icons.Drawing
+                   & " gives; run tools/bin/make_icons");
+      end if;
+   end;
 
    if Mismatches > 0 then
       Project_Tools.Release_Checks.Fail

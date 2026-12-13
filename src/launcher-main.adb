@@ -30,6 +30,7 @@ with Launcher.Icons;
 with Launcher.Messages;
 with Launcher.Model;
 with Launcher.Options;
+with Launcher.Window_Icon;
 with Launcher_Config;
 
 procedure Launcher.Main is
@@ -425,6 +426,7 @@ begin
    Glfw.Init;
    Guikit.Vulkan.Configure_Window_Hints;
    Glfw.Windows.Init (As_Window (Handle), Glfw.Size (Base_Width), Glfw.Size (Base_Height), "launcher");
+   Launcher.Window_Icon.Set (As_Window (Handle));
    Glfw.Windows.Content_Scale.Watch (As_Window (Handle));
    --  On a scaled display whose framebuffer is the window's size (Windows,
    --  X11 at 150%) the window is made larger by that scale, so the rows,

@@ -5,6 +5,15 @@ All notable changes to the launcher are recorded here. The format follows
 
 ## [Unreleased]
 
+- The launcher has an icon: a magnifying glass over a grid of app tiles,
+  one SVG (`share/icons/hicolor/scalable/apps/launcher.svg`). The Linux
+  packages install it and the menu entry names it; `launcher.exe` carries
+  it as a resource, so Explorer, the Start menu, the taskbar and the setup
+  program show it; the macOS `.app` and its disk image show it in Finder,
+  the Dock and Launchpad; under X11 the window shows it too. The `.ico`
+  and `.icns` are drawn from the SVG by `tools/bin/make_icons` (imagelib),
+  and `release_check` fails when they no longer match it -- and now also
+  when the manifests' operating-system-specific actions differ.
 - CI packages the release build for Linux, Windows and macOS (Apple silicon
   and Intel) on every push to `main`, and a `v*` tag matching `alire.toml`'s
   version publishes the packages as a GitHub release. On Windows GLFW and

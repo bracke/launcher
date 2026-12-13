@@ -57,7 +57,8 @@ begin
          Homepage     => +Packaging.Manifest_Value (Manifest, "website"),
          License      => +Packaging.Manifest_Value (Manifest, "licenses"),
          Deb_Section  => +"utils",
-         Mac_Category => +"public.app-category.utilities");
+         Mac_Category => +"public.app-category.utilities",
+         Mac_Icon     => +"packaging/macos/launcher.icns");
       Format  : constant String := Argument (1);
       Staged  : constant String := Argument (2);
       Version : constant String := Argument (3);
@@ -67,8 +68,10 @@ begin
          Packaging.Build_Linux_Packages
            (App, Staged, Version, Output,
             Extras =>
-              [1 => (Source      => +"packaging/linux/launcher.desktop",
-                     Destination => +"/usr/share/applications/launcher.desktop")]);
+              [(Source      => +"packaging/linux/launcher.desktop",
+                Destination => +"/usr/share/applications/launcher.desktop"),
+               (Source      => +"share/icons/hicolor/scalable/apps/launcher.svg",
+                Destination => +"/usr/share/icons/hicolor/scalable/apps/launcher.svg")]);
       elsif Format = "macos" and then Ada.Command_Line.Argument_Count = 5 then
          Packaging.Build_Mac_Disk_Image (App, Staged, Version, Output, Platform => Argument (5));
       elsif Format = "windows" and then Ada.Command_Line.Argument_Count = 5 then

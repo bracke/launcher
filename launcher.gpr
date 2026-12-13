@@ -44,7 +44,10 @@ project Launcher is
                --  The GUI subsystem: Windows opens no console window beside
                --  the launcher's own. Launcher.Main connects the standard
                --  streams to the shell's console (Hostkit.Console).
-               "-mwindows");
+               "-mwindows",
+               --  The program's icon, compiled from launcher.rc by alire.toml's
+               --  pre-build action.
+               Launcher'Project_Dir & "packaging/windows/launcher-icon.o");
          when others =>
             for Default_Switches ("Ada") use
               ("-lvulkan");
