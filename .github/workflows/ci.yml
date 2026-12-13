@@ -90,7 +90,7 @@ jobs:
             echo "::error::could not fetch ${owner}/${name} at ${revision}"
             return 1
           }
-          clone_at project_tools 3ff6b5f9772c7ade41d724cea4346ca6db88a961
+          clone_at project_tools 1a474737119383d7be4dd37f4c3b940a9dd24e71
           clone_at i18n 21d4d191f1d90a16248b71dfc54b4384502cf658
           clone_at messages 23a25ad82d56797fb12465698995e39b67219063
           # guikit's localization brings humanize.
