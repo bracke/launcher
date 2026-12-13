@@ -90,7 +90,7 @@ jobs:
             echo "::error::could not fetch ${owner}/${name} at ${revision}"
             return 1
           }
-          clone_at project_tools d6779d2509ac6859ee15363328e868e5b62fb992
+          clone_at project_tools e8316542f6e9f23a11b184d8679c63d43ae69bb9
           clone_at i18n 21d4d191f1d90a16248b71dfc54b4384502cf658
           clone_at messages 23a25ad82d56797fb12465698995e39b67219063
           clone_at textrender c8743be1f681aadc0d516cd14945bef573119512
@@ -600,12 +600,20 @@ jobs:
           echo "root=$root" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      # The installers, from the same staged tree as the archive.
+      # The installers, from the same staged tree as the archive, built by
+      # tools/package_installers: what the packages say about the launcher is
+      # there, the mechanics in project_tools (Project_Tools.Packaging).
+      - name: Build the packaging tool
+        id: packager
+        if: steps.package.outcome == 'success'
+        shell: bash
+        working-directory: launcher/tools
+        run: alr --non-interactive build
+
       # .deb and .rpm: nfpm, at a pinned release checked against its
-      # published checksum; packaging/linux/build-packages.sh says what goes
-      # where and how the dependencies are worked out.
+      # published checksum.
       - name: Build the .deb and .rpm (Linux)
-        if: steps.package.outcome == 'success' && runner.os == 'Linux'
+        if: steps.packager.outcome == 'success' && runner.os == 'Linux'
         shell: bash
         working-directory: launcher
         env:
@@ -620,7 +628,7 @@ jobs:
             "https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VERSION}/$archive"
           echo "$NFPM_SHA256  $tool/$archive" | sha256sum -c -
           tar -C "$tool" -xzf "$tool/$archive" nfpm
-          PATH="$tool:$PATH" packaging/linux/build-packages.sh \
+          PATH="$tool:$PATH" tools/bin/package_installers linux \
             "${{ steps.package.outputs.root }}" "${{ steps.package.outputs.version }}" \
             "${{ steps.package.outputs.out }}"
           # The .deb must install as Debian reads it.
@@ -629,7 +637,7 @@ jobs:
 
       # The Windows installer: Inno Setup, from packaging/windows/launcher.iss.
       - name: Build the installer (Windows)
-        if: steps.package.outcome == 'success' && runner.os == 'Windows'
+        if: steps.packager.outcome == 'success' && runner.os == 'Windows'
         shell: bash
         working-directory: launcher
         env:
@@ -639,25 +647,18 @@ jobs:
           PLATFORM: ${{ matrix.platform }}
         run: |
           set -euo pipefail
-          iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
-          if [ ! -f "$iscc" ]; then
+          if [ ! -f "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ]; then
             choco install innosetup --no-progress -y
           fi
-          # Windows' file version is four numbers: 0.1.0-dev-abc1234 -> 0.1.0.0.
-          numeric="$(printf '%s' "$VERSION" | sed -E 's/^([0-9]+)\.([0-9]+)\.([0-9]+).*/\1.\2.\3.0/')"
-          "$iscc" /Qp \
-            "/DAppVersion=$VERSION" "/DNumericVersion=$numeric" \
-            "/DSourceDir=$(cygpath -w "$ROOT")" "/DOutputDir=$(cygpath -w "$OUT")" \
-            "/DOutputName=launcher-$VERSION-$PLATFORM-setup" \
-            packaging/windows/launcher.iss
+          tools/bin/package_installers.exe windows \
+            "$(cygpath -m "$ROOT")" "$VERSION" "$(cygpath -m "$OUT")" "$PLATFORM"
           ls -l "$OUT"
 
-      # Launcher.app in a .dmg, carrying GLFW, the Vulkan loader and MoltenVK
-      # (packaging/macos/build-dmg.sh). On Apple silicon, which has a Metal
+      # Launcher.app in a .dmg, carrying GLFW, the Vulkan loader and MoltenVK. On Apple silicon, which has a Metal
       # device, the app in the mounted image is then rendered with --smoke,
       # and the Vulkan loader's log must show it took MoltenVK from the app.
       - name: Build the .dmg (macOS)
-        if: steps.package.outcome == 'success' && runner.os == 'macOS'
+        if: steps.packager.outcome == 'success' && runner.os == 'macOS'
         shell: bash
         working-directory: launcher
         env:
@@ -668,7 +669,7 @@ jobs:
           MATRIX_OS: ${{ matrix.os }}
         run: |
           set -euo pipefail
-          packaging/macos/build-dmg.sh "$ROOT" "$VERSION" "$OUT" "$PLATFORM"
+          tools/bin/package_installers macos "$ROOT" "$VERSION" "$OUT" "$PLATFORM"
           if [ "$MATRIX_OS" = "macos-latest" ]; then
             mount="$RUNNER_TEMP/dmg-mount"
             mkdir -p "$mount"

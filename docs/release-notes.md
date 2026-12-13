@@ -14,7 +14,8 @@ All notable changes to the launcher are recorded here. The format follows
   `/opt/launcher`, with their dependencies read from the binary), a Windows
   setup program (Inno Setup) and a macOS `.dmg` whose `Launcher.app` carries
   GLFW, the Vulkan loader and MoltenVK. None is signed by a paid
-  certificate.
+  certificate. They are built by `tools/package_installers`, an Ada program
+  on project_tools' `Project_Tools.Packaging`.
 - The i18n data is found from the program's real location, so the launcher
   started through `PATH` or a symlink (as `/usr/bin/launcher` is) still has it.
 - Only the i18n data the launcher reads is bundled into `share/i18n`:

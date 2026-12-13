@@ -75,7 +75,9 @@ on `main` leaves them as downloadable artifacts of that run:
 
 None is signed by a paid certificate, so Windows SmartScreen and macOS
 Gatekeeper ask once before a downloaded copy runs; `INSTALL.md` says how to let
-it. The packaging scripts are in `packaging/`.
+it. `tools/package_installers` builds the installers (on project_tools'
+`Project_Tools.Packaging`); `packaging/` holds the desktop entry and the Inno
+Setup script.
 
 To publish a release, set `version` in `alire.toml` and push a matching tag,
 such as `v0.1.0`; CI builds all four packages and publishes the release once
