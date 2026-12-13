@@ -5,8 +5,9 @@ All notable changes to the launcher are recorded here. The format follows
 
 ## [Unreleased]
 
-### Fixed
+## [0.1.1] - 2026-12-13
 
+### Fixed
 - Moving the pointer out of the window drops the hover highlight on the result
   rows. On Wayland the row last under the pointer stayed highlighted, since no
   motion is reported outside the window; guikit's window now forgets the
