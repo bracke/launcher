@@ -31,6 +31,8 @@ hostkit = { path = "../../hostkit" }
 guikit = { path = "../../guikit" }
 messages = { path = "../../messages" }
 i18n = { path = "../../i18n" }
+# guikit's localization brings humanize; pinned here as the root does.
+humanize = { path = "../../humanize" }
 
 [[depends-on]]
 textrender = "*"

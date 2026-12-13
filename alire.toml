@@ -31,6 +31,9 @@ hostkit = { path = "../hostkit" }
 guikit = { path = "../guikit" }
 messages = { path = "../messages" }
 i18n = { path = "../i18n" }
+# guikit's localization (Guikit.Localization, Guikit.Display_Text) brings
+# humanize; Alire takes pins from the root only, so it is pinned here too.
+humanize = { path = "../humanize" }
 
 [[depends-on]]
 textrender = "*"

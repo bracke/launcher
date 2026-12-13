@@ -93,8 +93,10 @@ jobs:
           clone_at project_tools 3ff6b5f9772c7ade41d724cea4346ca6db88a961
           clone_at i18n 21d4d191f1d90a16248b71dfc54b4384502cf658
           clone_at messages 23a25ad82d56797fb12465698995e39b67219063
+          # guikit's localization brings humanize.
+          clone_at humanize 60c99ebd3d4080e92b8455fba47adc9c50f19fc3
           clone_at textrender c8743be1f681aadc0d516cd14945bef573119512
-          clone_at guikit 364d64850c2064ca840510bdd1c96a75246469a7
+          clone_at guikit bbec95fb5072dc61121985ab2114f794a7ecb5f6
           clone_at hostkit 799a598fb460d643a8c82473817125355794d38f
           clone_at zlib e2a66961dc1ebb9d90433160a43f78f52f8db9e1
           # imagelib decodes the icons (PNG, SVG, XPM...) in Ada; jpeglib and
