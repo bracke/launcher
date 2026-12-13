@@ -404,8 +404,8 @@ begin
    if not Load_Fonts (Text) then
       --  Nothing to draw text with: say so, and fail, rather than vanish --
       --  a --smoke run that exits 0 here would pass without rendering.
-      Ada.Text_IO.Put_Line (Ada.Text_IO.Standard_Error, "launcher: no usable font was found");
-      Guikit.Error_Log.Write ("no usable font was found; the launcher cannot draw its window");
+      Ada.Text_IO.Put_Line (Ada.Text_IO.Standard_Error, Launcher.Messages.Text ("error.no_font"));
+      Guikit.Error_Log.Write (Launcher.Messages.Text ("log.no_font"));
       Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
       return;
    end if;
@@ -637,6 +637,6 @@ exception
    --  A crash: written to the log, where a launcher started from a menu can
    --  still be asked what happened, then raised on to end the program.
    when Error : others =>
-      Guikit.Error_Log.Write_Exception (Error, "the launcher stopped");
+      Guikit.Error_Log.Write_Exception (Error, Launcher.Messages.Text ("log.stopped"));
       raise;
 end Launcher.Main;

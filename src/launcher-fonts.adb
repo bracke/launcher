@@ -7,6 +7,8 @@ with Hostkit.Fs;
 with Guikit.Error_Log;
 with Guikit.Fonts;
 
+with Launcher.Messages;
+
 --  The chain is guikit's (Guikit.Fonts), the one every guikit application
 --  draws with; the launcher contributes only where its host keeps fonts.
 package body Launcher.Fonts is
@@ -26,11 +28,10 @@ package body Launcher.Fonts is
       when Error : others =>
          Ada.Text_IO.Put_Line
            (Ada.Text_IO.Standard_Error,
-            "launcher: the host's font folders could not be read ("
-            & Ada.Exceptions.Exception_Name (Error) & ": "
-            & Ada.Exceptions.Exception_Message (Error)
-            & "); looking only in the known font locations");
-         Guikit.Error_Log.Write_Exception (Error, "the host's font folders could not be read");
+            Launcher.Messages.Text
+              ("error.font_folders", "error",
+               Ada.Exceptions.Exception_Name (Error) & ": " & Ada.Exceptions.Exception_Message (Error)));
+         Guikit.Error_Log.Write_Exception (Error, Launcher.Messages.Text ("log.font_folders"));
          return Result;
    end Font_Directories;
 

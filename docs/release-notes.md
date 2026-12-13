@@ -16,6 +16,12 @@ All notable changes to the launcher are recorded here. The format follows
   GLFW, the Vulkan loader and MoltenVK. None is signed by a paid
   certificate. They are built by `tools/package_installers`, an Ada program
   on project_tools' `Project_Tools.Packaging`.
+- The interface, the command-line help and the log speak fifteen languages
+  besides English -- Arabic, Danish, Dutch, Finnish, French, German, Hebrew,
+  Italian, Norwegian Bokmål, Persian, Portuguese, Spanish, Swedish, Urdu
+  and Yiddish -- the ones Files is translated into; a regional locale falls
+  back to its language (de-AT to de), anything else to English. The error
+  texts that were written into the code are now in the catalogue too.
 - What goes wrong is also written to a log file, since a launcher started
   from a menu has no visible standard error on Windows or macOS: an
   application that would not start, no usable font, icon loading that

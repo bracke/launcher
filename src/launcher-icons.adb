@@ -2,6 +2,7 @@ with Ada.Containers;
 with Ada.Strings.Unbounded;
 
 with Guikit.Error_Log;
+with Launcher.Messages;
 with Hostkit.Fs;
 
 with Interfaces;
@@ -167,7 +168,7 @@ package body Launcher.Icons is
                --  An icon is decoration: a run that fails ends with the icons
                --  it found, and the applications stay listed without the rest.
                --  Logged, since nothing on screen says why the rest are missing.
-               Guikit.Error_Log.Write_Exception (Error, "icon loading stopped");
+               Guikit.Error_Log.Write_Exception (Error, Launcher.Messages.Text ("log.icons_stopped"));
          end;
          Work.Clear;
          Results.End_Run;
