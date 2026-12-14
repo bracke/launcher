@@ -13,6 +13,8 @@ All notable changes to the launcher are recorded here. The format follows
   device it drew on.
 - A display listing many colour formats (HDR, wide gamut) no longer leaves the
   window empty.
+- On a Windows PC with an AMD Radeon graphics chip the launcher opened an empty
+  window: it relied on a Vulkan 1.1 feature without asking for Vulkan 1.1.
 - A start-up that draws its first frame late, or not at all, is described in
   the error log: the steps of start-up with their times, and the graphics
   device's state. The Windows installer adds a "Launcher error log" Start-menu
