@@ -34,6 +34,9 @@ i18n = { path = "../i18n" }
 # guikit's localization (Guikit.Localization, Guikit.Display_Text) brings
 # humanize; Alire takes pins from the root only, so it is pinned here too.
 humanize = { path = "../humanize" }
+# guikit publishes its frames to the screen reader through a11y (repository
+# a11ykit); Alire takes pins from the root only, so it is pinned here too.
+a11y = { path = "../a11ykit" }
 
 [[depends-on]]
 textrender = "*"

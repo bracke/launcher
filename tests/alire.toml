@@ -33,6 +33,8 @@ messages = { path = "../../messages" }
 i18n = { path = "../../i18n" }
 # guikit's localization brings humanize; pinned here as the root does.
 humanize = { path = "../../humanize" }
+# guikit's accessibility brings a11y (repository a11ykit); pinned as the root does.
+a11y = { path = "../../a11ykit" }
 
 [[depends-on]]
 textrender = "*"

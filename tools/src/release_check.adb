@@ -224,7 +224,9 @@ procedure Release_Check is
       for C in Dev.Pins.Iterate loop
          declare
             Crate    : constant String := String_Maps.Key (C);
-            Expected : constant String := "{ path = ""../" & Crate & """ }";
+            --  The a11y crate's repository keeps its old name, a11ykit.
+            Checkout : constant String := (if Crate = "a11y" then "a11ykit" else Crate);
+            Expected : constant String := "{ path = ""../" & Checkout & """ }";
          begin
             if String_Maps.Element (C) /= Expected then
                Mismatch ("alire.toml pins " & Crate & " to " & String_Maps.Element (C) & ", not " & Expected);
