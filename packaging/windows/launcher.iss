@@ -58,12 +58,19 @@ WizardStyle=modern
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
+[Dirs]
+; Where launcher writes its error log (Guikit.Error_Log); made here so the
+; shortcut below opens it even before anything has been logged. Kept on
+; uninstall: the log is the user's.
+Name: "{localappdata}\launcher"; Flags: uninsneveruninstall
+
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\Launcher"; Filename: "{app}\bin\launcher.exe"; WorkingDir: "{app}"
 Name: "{autodesktop}\Launcher"; Filename: "{app}\bin\launcher.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autoprograms}\Launcher error log"; Filename: "{win}\explorer.exe"; Parameters: """{localappdata}\launcher"""
 
 [Run]
 Filename: "{app}\bin\launcher.exe"; Description: "{cm:LaunchProgram,Launcher}"; Flags: nowait postinstall skipifsilent

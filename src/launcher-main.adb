@@ -16,6 +16,7 @@ with Guikit.Draw;
 with Guikit.Error_Log;
 with Guikit.Input.Pending;
 with Guikit.Layout;
+with Guikit.Startup_Report;
 with Guikit.Text;
 with Guikit.Utf8;
 with Guikit.Vulkan;
@@ -82,13 +83,12 @@ procedure Launcher.Main is
    Text         : Guikit.Text.Renderer;
    M            : Launcher.Model.State;
    Palette      : Guikit.Command_Palette.Palette;
-   Ignore_St    : Guikit.Vulkan.Vulkan_Status;
    Ignore_Ts    : Guikit.Draw.Text_Render_Status;
    --  Track the framebuffer size so a resize (not delivered through the input
    --  callbacks) still forces a redraw under the dirty gate.
    Last_Frame_W : Glfw.Size := 0;
    Last_Frame_H : Glfw.Size := 0;
-   pragma Unreferenced (Ignore_St, Ignore_Ts);
+   pragma Unreferenced (Ignore_Ts);
 
    --  Present-grace window: keep drawing every frame for a short spell after the
    --  last change (input or resize) instead of stopping the instant the dirty
@@ -229,6 +229,7 @@ procedure Launcher.Main is
       Glfw.Windows.Get_Framebuffer_Size (As_Window (Win), Frame_W, Frame_H);
       Guikit.Vulkan.Ensure_Ready (Vk, As_Window (Win), Natural (Frame_W), Natural (Frame_H));
       if not Guikit.Vulkan.Swapchain_Ready (Vk) then
+         Guikit.Startup_Report.Frame (Vk, Guikit.Vulkan.Diagnostics (Vk).Last_Status);
          return;
       end if;
 
@@ -264,8 +265,8 @@ procedure Launcher.Main is
          Batch  :=
            Guikit.Vulkan.Build_Submission
              (Rects, No_Tri, Icons, No_Overlay, Metrics, Guikit.Draw.Theme_Dark, Glyphs);
-         Ignore_St :=
-           Guikit.Vulkan.Present_Frame (Vk, Batch, Natural (Frame_W), Natural (Frame_H));
+         Guikit.Startup_Report.Frame
+           (Vk, Guikit.Vulkan.Present_Frame (Vk, Batch, Natural (Frame_W), Natural (Frame_H)));
       end;
    end Draw_Frame;
 
@@ -368,6 +369,7 @@ begin
    end case;
 
    Launcher.Model.Load (M);
+   Guikit.Startup_Report.Mark ("applications found");
 
    --  Headless diagnostic: print the discovered applications (with icon status)
    --  and exit.
@@ -410,6 +412,8 @@ begin
       Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
       return;
    end if;
+
+   Guikit.Startup_Report.Mark ("fonts loaded");
 
    --  Configure the palette and load the application commands. The search
    --  folds case in every script, as files' does.
@@ -459,6 +463,7 @@ begin
    --  Leaving the window clears the hover (Guikit.Input.Pending.Mouse_Entered).
    Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Mouse_Enter);
    Glfw.Windows.Show (As_Window (Handle));
+   Guikit.Startup_Report.Mark ("window shown");
 
    --  Headless render check: render a few frames and confirm the frame drew.
    if Options.What = Launcher.Options.Smoke then
