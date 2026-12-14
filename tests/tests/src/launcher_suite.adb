@@ -5,6 +5,7 @@ with Launcher_Suite.Model;
 with Launcher_Suite.Native_Entries;
 with Launcher_Suite.Options;
 with Launcher_Suite.Usage;
+with Launcher_Suite.View;
 
 package body Launcher_Suite is
 
@@ -18,6 +19,7 @@ package body Launcher_Suite is
       Result.Add_Test (Launcher_Suite.Fonts.Suite);
       Result.Add_Test (Launcher_Suite.Icons.Suite);
       Result.Add_Test (Launcher_Suite.Options.Suite);
+      Result.Add_Test (Launcher_Suite.View.Suite);
       return Result;
    end Suite;
 

@@ -31,7 +31,12 @@ decoded in Ada by the sibling crate `imagelib`), the model + state (`Launcher.Mo
 launch counts that float your most-used applications up (`Launcher.Usage`),
 font discovery (`Launcher.Fonts`), the message catalogue (`Launcher.Messages`),
 the command line (`Launcher.Options`), the search's Unicode case folding
-(`Launcher.Folding`), and the window + main loop (`Launcher.Main`).
+(`Launcher.Folding`), the search overlay as configured and as a screen reader
+reads it -- a focused search field and a named list of the applications, the
+highlighted one selected, published through guikit's
+`Guikit.Accessibility.Session`, with a screen reader's select or activate
+request carried out as the click on that row (`Launcher.View`) -- and the
+window + main loop (`Launcher.Main`).
 
 ## Windows and macOS
 

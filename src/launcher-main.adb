@@ -2,6 +2,8 @@ with Ada.Command_Line;
 with Ada.Strings.Unbounded;
 with Ada.Text_IO;
 
+with A11y.Hosts;
+
 with Glfw;
 with Glfw.Input.Keys;
 with Glfw.Input.Keys.Codes;
@@ -9,7 +11,10 @@ with Glfw.Input.Mouse;
 with Glfw.Windows;
 with Glfw.Windows.Clipboard;
 with Glfw.Windows.Content_Scale;
+with Glfw.Windows.Native;
 
+with Guikit.Accessibility;
+with Guikit.Accessibility.Session;
 with Guikit.Command_Palette;
 with Guikit.Display_Scale;
 with Guikit.Draw;
@@ -31,6 +36,7 @@ with Launcher.Icons;
 with Launcher.Messages;
 with Launcher.Model;
 with Launcher.Options;
+with Launcher.View;
 with Launcher.Window_Icon;
 with Launcher_Config;
 
@@ -120,19 +126,18 @@ procedure Launcher.Main is
 
    procedure Configure (Pal : in out Guikit.Command_Palette.Palette; Title : String := "") is
    begin
-      Guikit.Command_Palette.Set_Configuration
-        (Pal,
-         (Line_Height    => Line_Height,
-          Show_Icons     => True,
-          Show_Shortcuts => False,
-          Overlay        => False,
-          Wrap_Selection => False,
-          Placeholder    => To_Unbounded_String (Launcher.Messages.Text ("palette.placeholder")),
-          Empty_State    => To_Unbounded_String (Launcher.Messages.Text ("palette.empty")),
-          Title          => To_Unbounded_String (Title),
-          --  Not an overlay, so no close button is drawn to be named.
-          Close_Label    => <>));
+      Launcher.View.Configure (Pal, Line_Height, Title);
    end Configure;
+
+   --  The launcher's one window, as the screen reader knows it
+   --  (Guikit.Accessibility.Session).
+   Window_Id : constant Guikit.Accessibility.Window_Id := 1;
+
+   --  One pass of the screen reader's side of the main loop: answer its
+   --  queries, say whether the window has the keyboard, and carry out what
+   --  it asked as the click it stands for -- highlighting a row, or
+   --  starting its application as Enter does (Pending_Enter).
+   procedure Serve_Screen_Reader (Win : Window_Access; Pal : in out Guikit.Command_Palette.Palette);
 
    --  Load the fonts at Line_Height. False when there is no font to draw
    --  text with.
@@ -216,6 +221,28 @@ procedure Launcher.Main is
       end if;
    end Clear_Failure;
 
+   procedure Serve_Screen_Reader (Win : Window_Access; Pal : in out Guikit.Command_Palette.Palette) is
+      use type Launcher.View.Request_Outcome;
+      Window : Guikit.Accessibility.Window_Id;
+      Item   : A11y.Hosts.Request;
+   begin
+      Guikit.Accessibility.Session.Service;
+      Guikit.Accessibility.Session.Set_Active
+        (if Glfw.Windows.Focused (As_Window (Win)) then Window_Id else Guikit.Accessibility.No_Window);
+      while Guikit.Accessibility.Session.Next_Request (Window, Item) loop
+         declare
+            Outcome : constant Launcher.View.Request_Outcome := Launcher.View.Perform (Pal, Item);
+         begin
+            if Outcome /= Launcher.View.No_Outcome then
+               Win.Mark_Dirty;
+            end if;
+            if Outcome = Launcher.View.Launch then
+               Pending_Enter := True;
+            end if;
+         end;
+      end loop;
+   end Serve_Screen_Reader;
+
    --  Render one frame: bring the swapchain up, build and submit the palette,
    --  and present. The component owns the row layout (for click hit-testing).
    procedure Draw_Frame
@@ -261,6 +288,9 @@ procedure Launcher.Main is
             Text          => Texts,
             Icons         => Icons,
             Accessibility => Nodes);
+         --  What the frame shows, for the screen reader: the palette's own
+         --  nodes (Launcher.View says which).
+         Guikit.Accessibility.Session.Publish (Window_Id, Nodes);
          Glyphs := Guikit.Text.Build_Glyphs (Txt, Texts, No_Overlay_Tx);
          Batch  :=
            Guikit.Vulkan.Build_Submission
@@ -465,6 +495,11 @@ begin
    Glfw.Windows.Show (As_Window (Handle));
    Guikit.Startup_Report.Mark ("window shown");
 
+   --  The screen reader's session, answered at the window itself where the
+   --  host looks there; the first frame's tree registers the launcher.
+   Guikit.Accessibility.Session.Start;
+   Guikit.Accessibility.Session.Attach_Window (Window_Id, Glfw.Windows.Native.Handle (As_Window (Handle)));
+
    --  Headless render check: render a few frames and confirm the frame drew.
    if Options.What = Launcher.Options.Smoke then
       declare
@@ -487,6 +522,7 @@ begin
             Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
          end if;
       end;
+      Guikit.Accessibility.Session.Stop;
       Guikit.Vulkan.Shutdown (Vulkan);
       Glfw.Shutdown;
       return;
@@ -503,6 +539,7 @@ begin
       --  stops waking us, so the block was real).
       Guikit.Vulkan.Wait_For_Events (0.016);
       Guikit.Vulkan.Poll_Events;
+      Serve_Screen_Reader (Handle, Palette);
 
       --  The input in the order it came: a Backspace typed between two
       --  letters deletes the first of them, not the second.
@@ -643,6 +680,8 @@ begin
    --  An application launched or the launcher dismissed: icons nobody will
    --  see are not decoded.
    Launcher.Icons.Stop_Loading;
+   Guikit.Accessibility.Session.Forget (Window_Id);
+   Guikit.Accessibility.Session.Stop;
    Guikit.Vulkan.Shutdown (Vulkan);
    Glfw.Shutdown;
 exception
@@ -650,5 +689,6 @@ exception
    --  still be asked what happened, then raised on to end the program.
    when Error : others =>
       Guikit.Error_Log.Write_Exception (Error, Launcher.Messages.Text ("log.stopped"));
+      Guikit.Accessibility.Session.Stop;
       raise;
 end Launcher.Main;

@@ -17,6 +17,10 @@ gnat_native = "=15.2.1"
 [[depends-on]]
 guikit = "*"
 
+# The suite builds the screen reader's requests (A11y.Hosts.Request).
+[[depends-on]]
+a11y = "*"
+
 [[depends-on]]
 hostkit = "*"
 
