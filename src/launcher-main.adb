@@ -474,6 +474,9 @@ begin
       declare
          Passed : constant Boolean := Smoke_Passes (Handle, Vulkan, Text, Palette);
       begin
+         --  Which GPU drew it: a host can list several, and a translated or
+         --  software one draws slowly or not at all.
+         Ada.Text_IO.Put_Line ("launcher smoke: device=" & Guikit.Vulkan.Device_Name (Vulkan));
          Ada.Text_IO.Put_Line ("launcher smoke: " & (if Passed then "PASS" else "FAIL"));
          if not Passed then
             Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);

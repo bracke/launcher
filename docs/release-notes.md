@@ -5,6 +5,13 @@ All notable changes to the launcher are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- On a host with several Vulkan devices the launcher draws on the best GPU
+  (a separate card, then built-in graphics), not the first one listed. On a
+  Windows 11 machine whose first device was a Direct3D 12 translation, the
+  window took minutes to open and then stayed empty. `--smoke` now prints the
+  device it drew on.
+
 ## [0.1.1] - 2026-12-13
 
 ### Fixed
