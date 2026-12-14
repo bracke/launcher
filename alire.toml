@@ -1,6 +1,6 @@
 name = "launcher"
 description = "Keyboard-driven application launcher built on guikit"
-version = "0.1.1"
+version = "0.1.2"
 website = "https://github.com/bracke/launcher"
 authors = ["Bent Bracke"]
 maintainers = ["Bent Bracke <bent@bracke.dk>"]

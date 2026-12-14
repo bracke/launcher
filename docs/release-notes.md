@@ -5,6 +5,12 @@ All notable changes to the launcher are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-14
+
+### Added
+- Screen-reader support (Orca, Narrator, VoiceOver): the search field and the
+  result list are announced, and a screen reader can select or launch a result.
+
 ### Fixed
 - On a host with several Vulkan devices the launcher draws on the best GPU
   (a separate card, then built-in graphics), not the first one listed. On a
