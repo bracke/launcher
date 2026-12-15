@@ -6,8 +6,9 @@ All notable changes to the launcher are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
-- On Windows each application shows its icon: the one the shell shows for its
-  Start Menu shortcut. Until now the icon column stayed empty there.
+- On Windows and macOS each application shows its icon: the one the shell
+  shows for its Start Menu shortcut, or the Finder for its `.app` bundle.
+  Until now the icon column stayed empty there.
 
 ### Fixed
 - Text sits in the middle of its row in any font. On Windows (Consolas) it sat

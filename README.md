@@ -61,7 +61,8 @@ On **macOS** the launcher lists the application bundles (`.app`) in
 `/Applications` and `~/Applications` -- and in the plain folders below them,
 such as `Utilities` or a vendor's own folder, down to three folders deep, never
 into a bundle or other package -- and in `/System/Applications` and its
-`Utilities`. Each is started with `open`.
+`Utilities`. Each is started with `open`, and shows the icon the Finder shows
+for it (`NSWorkspace`'s `iconForFile:`, through hostkit's `Shell_Icons`).
 
 ## Download
 

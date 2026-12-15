@@ -328,11 +328,10 @@ procedure Launcher.Main is
          Results : constant Boolean :=
            Guikit.Vulkan.Readback_Region_Has_Ink (Vk, 0, FH / 4, FW, FH / 2, 0.001);
          --  Left icon gutter over the results: ink here means app icons drew.
-         --  Required only when some application has an icon to draw: launcher
-         --  reads no icon from an .app bundle, so on macOS an empty gutter is
-         --  the right picture (Windows gives each Start Menu shortcut's icon
-         --  through its shell). Have_Icon is printed, so CI can require it
-         --  where the host gives icons.
+         --  Required only when some application has an icon to draw: every
+         --  host gives icons (themes on Linux, the shell's on Windows and
+         --  macOS), but a fixture may hold none. Have_Icon is printed, so CI
+         --  can require it where the host has applications with icons.
          Icon_Ink : constant Float :=
            Guikit.Vulkan.Readback_Region_Ink_Fraction (Vk, 2, FH / 4, 48, FH / 2);
          Have_Icon : constant Boolean := (for some Icon of M.Icons => Icon.Width > 0);

@@ -100,7 +100,7 @@ jobs:
           # The a11y crate (repository a11ykit), pinned by alire.toml: guikit
           # publishes its frames to the screen reader through it.
           clone_at a11ykit 672e18b2628217574298bb9f086d9dbaf3afe22d
-          clone_at hostkit 3cf44f82c754a8b58609074bd250db1efecb1916
+          clone_at hostkit b673d352eb08c9acfc785f4f8e9e54359c173395
           clone_at zlib e2a66961dc1ebb9d90433160a43f78f52f8db9e1
           # imagelib decodes the icons (PNG, SVG, XPM...) in Ada; jpeglib and
           # giflib are its codecs for those two formats.
@@ -409,9 +409,9 @@ jobs:
       # runner's elevated shell has a loader that ignores VK_ICD_FILENAMES),
       # from Homebrew on macOS (the Intel runner has no Metal device, so
       # MoltenVK is only the fallback). The applications there are the host's
-      # own: Start Menu shortcuts, whose icons the shell gives, and .app
-      # bundles, from which launcher reads no icon. The smoke asks for icon ink
-      # only when some application has one; it prints have_icon.
+      # own: Start Menu shortcuts and .app bundles, whose icons the shell
+      # gives. The smoke asks for icon ink only when some application has one;
+      # it prints have_icon, and both hosts must have one.
       - name: Live render smoke (Windows and macOS, software Vulkan)
         # Not on macos-15-intel: it has no Metal device, so it needs mesa's
         # lavapipe, and Homebrew no longer bottles mesa's dependencies for
@@ -461,16 +461,12 @@ jobs:
             echo "::error::launcher --smoke did not report PASS on $MATRIX_OS"
             exit 1
           fi
-          # On Windows the shell gives every Start Menu shortcut's icon, and the
-          # runner has shortcuts, so the icon check must have been made. On
-          # macOS launcher reads no icon from an .app bundle, so the check is
-          # not made there: say so rather than let a PASS imply it.
-          if [ "$RUNNER_OS" = "Windows" ] && ! printf '%s\n' "$out" | tr -d '\r' | grep -q "have_icon=TRUE"; then
-            echo "::error::launcher --smoke on Windows found no application icon; the shell gave none"
+          # The shell gives every Start Menu shortcut's and .app bundle's icon,
+          # and the runner has applications, so the icon check must have been
+          # made, not passed for want of an icon to draw.
+          if ! printf '%s\n' "$out" | tr -d '\r' | grep -q "have_icon=TRUE"; then
+            echo "::error::launcher --smoke on $MATRIX_OS found no application icon; the shell gave none"
             exit 1
-          fi
-          if printf '%s\n' "$out" | tr -d '\r' | grep -q "have_icon=FALSE"; then
-            echo "::notice::launcher smoke on $MATRIX_OS: no application has an icon, so icons were not checked"
           fi
 
       # A catalogue can be well-formed and still have drifted from the

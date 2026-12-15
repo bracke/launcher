@@ -72,6 +72,9 @@ package body Launcher.Applications.Platform is
                   App.Program := To_Unbounded_String ("open");
                   App.Arguments.Append (To_Unbounded_String (Path));
                   App.Exec := To_Unbounded_String ("open " & Path);
+                  --  The bundle itself: its icon is the one the Finder shows
+                  --  for it (Launcher.Icons asks the shell).
+                  App.Icon := To_Unbounded_String (Path);
                   Apps.Append (App);
                end;
 
