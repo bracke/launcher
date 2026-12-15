@@ -5,6 +5,14 @@ All notable changes to the launcher are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- On Windows each application shows its icon: the one the shell shows for its
+  Start Menu shortcut. Until now the icon column stayed empty there.
+
+### Fixed
+- Text sits in the middle of its row in any font. On Windows (Consolas) it sat
+  near the top of the search field and of every row.
+
 ## [0.1.2] - 2026-12-14
 
 ### Added

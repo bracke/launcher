@@ -132,6 +132,9 @@ package body Launcher.Applications.Platform is
                         --  and nothing parses it. Program stays "": only the host
                         --  can start this.
                         App.Exec := To_Unbounded_String (Target);
+                        --  The shortcut file itself: its icon is the one the
+                        --  shell shows for it (Launcher.Icons asks the shell).
+                        App.Icon := To_Unbounded_String (Path);
                         Apps.Append (App);
                      end if;
                   end;

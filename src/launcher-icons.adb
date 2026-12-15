@@ -4,6 +4,7 @@ with Ada.Strings.Unbounded;
 with Guikit.Error_Log;
 with Launcher.Messages;
 with Hostkit.Fs;
+with Hostkit.Shell_Icons;
 
 with Interfaces;
 
@@ -32,6 +33,34 @@ package body Launcher.Icons is
       return (Width => Decoded.Width, Height => Decoded.Height, Pixels => Guikit.Shared_Bytes.To_Shared (Rgba));
    end Decode;
 
+   --  The icon the host's shell shows for File, fitted to Size x Size with
+   --  its aspect kept.
+   function Shell_Icon (File : String; Size : Positive) return Loaded_Icon is
+      Width, Height : Natural;
+      Pixels        : Hostkit.Shell_Icons.Byte_Vectors.Vector;
+      Picture       : Imagelib.Image;
+      Fit_W, Fit_H  : Positive;
+      Rgba          : Guikit.Shared_Bytes.Byte_Vectors.Vector;
+   begin
+      Hostkit.Shell_Icons.Icon_Of (File, Size, Width, Height, Pixels);
+      if Width = 0 or else Height = 0 then
+         return (Width => 0, Height => 0, Pixels => Guikit.Shared_Bytes.Empty);
+      end if;
+      Picture.Width := Width;
+      Picture.Height := Height;
+      Picture.Pixels.Set_Length (Pixels.Length);
+      for I in 0 .. Natural (Pixels.Length) - 1 loop
+         Picture.Pixels.Replace_Element (I, Imagelib.Byte (Pixels.Element (I)));
+      end loop;
+      Imagelib.Fit (Width, Height, Size, Fit_W, Fit_H);
+      Picture := Imagelib.Scale (Picture, Fit_W, Fit_H);
+      Rgba.Set_Length (Picture.Pixels.Length);
+      for I in 0 .. Natural (Picture.Pixels.Length) - 1 loop
+         Rgba.Replace_Element (I + 1, Interfaces.Unsigned_8 (Picture.Pixels.Element (I)));
+      end loop;
+      return (Width => Picture.Width, Height => Picture.Height, Pixels => Guikit.Shared_Bytes.To_Shared (Rgba));
+   end Shell_Icon;
+
    procedure Open_Themes (Themes : in out Guikit.Icon_Themes.Resolver) is
       Data : Guikit.Icon_Themes.Path_List;
    begin
@@ -44,7 +73,8 @@ package body Launcher.Icons is
          Base_Directories => Guikit.Icon_Themes.Base_Directories (Hostkit.Fs.Home_Directory, Data));
    end Open_Themes;
 
-   function Load
+   --  Icon looked up in the icon theme and decoded.
+   function Load_Themed
      (Themes : in out Guikit.Icon_Themes.Resolver;
       Icon   : String;
       Size   : Positive)
@@ -56,6 +86,19 @@ package body Launcher.Icons is
          return (Width => 0, Height => 0, Pixels => Guikit.Shared_Bytes.Empty);
       end if;
       return Decode (Path, Size);
+   end Load_Themed;
+
+   function Load
+     (Themes : in out Guikit.Icon_Themes.Resolver;
+      Icon   : String;
+      Size   : Positive)
+      return Loaded_Icon
+   is
+   begin
+      if Hostkit.Shell_Icons.Supported then
+         return Shell_Icon (Icon, Size);
+      end if;
+      return Load_Themed (Themes, Icon, Size);
    end Load;
 
    package Loaded_Pairs is

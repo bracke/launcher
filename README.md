@@ -46,7 +46,9 @@ place: shell links (`.lnk`), Internet shortcuts (`.url` -- the URL of their
 `[InternetShortcut]` section, which is how Steam and other stores install
 games) and ClickOnce references (`.appref-ms`). Suffixes are matched without
 case (`NOTEPAD.LNK` too). Each is started by the shell (`ShellExecuteW`): the
-shortcut file itself, or the Internet shortcut's URL.
+shortcut file itself, or the Internet shortcut's URL. Each shows the icon the
+shell shows for its shortcut (hostkit's `Shell_Icons`, through the shell's
+`IShellItemImageFactory`).
 
 **Not listed on Windows: Microsoft Store (UWP/MSIX) applications.** They have
 no file in the Start Menu folders. The shell lists them only in its virtual

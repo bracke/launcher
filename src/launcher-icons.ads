@@ -8,6 +8,9 @@ with Guikit.Shared_Bytes;
 --  theme (Guikit.Icon_Themes), and decode it (PNG/SVG/XPM and the rest, in Ada,
 --  through imagelib) into an RGBA pixel buffer fitted to a square size. The buffer is in the
 --  layout the guikit icon atlas expects (row-major RGBA, 4 bytes/pixel).
+--  Where the host's shell gives icons (Windows: Hostkit.Shell_Icons), an
+--  application's Icon is the file whose icon the shell shows -- its Start
+--  Menu shortcut -- and the shell's picture is used, fitted the same way.
 package Launcher.Icons is
 
    type Loaded_Icon is record
@@ -34,7 +37,8 @@ package Launcher.Icons is
    --  Resolve and load an application's icon, scaled to Size x Size.
    --
    --  @param Themes Where icon names are looked up (Open_Themes).
-   --  @param Icon A .desktop Icon= value: an icon name or an absolute path.
+   --  @param Icon A .desktop Icon= value: an icon name or an absolute path;
+   --    where the shell gives icons, the file whose icon it shows.
    --  @param Size The desired square icon size in pixels.
    --  @return The decoded RGBA icon, or an unloaded icon (Width = 0) on failure.
    function Load
