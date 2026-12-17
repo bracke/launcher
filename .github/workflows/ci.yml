@@ -96,7 +96,7 @@ jobs:
           # guikit's localization brings humanize.
           clone_at humanize 60c99ebd3d4080e92b8455fba47adc9c50f19fc3
           clone_at textrender cf5f4ee1d752e235c55f28d217fc7dc71c716804
-          clone_at guikit 9c1a7f8c0f6d82c79e41212500e979476bbbadf5
+          clone_at guikit 17e6b130b8af0f32c5da66d442c8f410989045fa
           # The a11y crate (repository a11ykit), pinned by alire.toml: guikit
           # publishes its frames to the screen reader through it.
           clone_at a11ykit 672e18b2628217574298bb9f086d9dbaf3afe22d

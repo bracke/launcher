@@ -10,6 +10,10 @@ All notable changes to the launcher are recorded here. The format follows
   shows for its Start Menu shortcut, or the Finder for its `.app` bundle.
   Until now the icon column stayed empty there.
 
+### Changed
+- Text is set tighter: a letter's cell is half the line height where it was
+  three fifths, which spaced every label out like a terminal.
+
 ### Fixed
 - On Windows the applications' icons no longer look larger than the text
   beside them. The shell's icons fill their square edge to edge, so each is
