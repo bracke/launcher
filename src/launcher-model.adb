@@ -5,8 +5,6 @@ with Ada.Strings.Unbounded;
 package body Launcher.Model is
    use Ada.Strings.Unbounded;
 
-   Icon_Pixel_Size : constant := 48;
-
    procedure Load (M : in out State) is
 
       --  Precompute each application's launch count and lowercased name once,
@@ -66,7 +64,7 @@ package body Launcher.Model is
       M.Icons.Append ((Width => 0, Height => 0, Pixels => <>), M.Apps.Length);
    end Load;
 
-   procedure Start_Icon_Loading (M : State) is
+   procedure Start_Icon_Loading (M : State; Size : Positive) is
       Requests : Launcher.Icons.Request_Vectors.Vector;
    begin
       for I in M.Apps.First_Index .. M.Apps.Last_Index loop
@@ -74,7 +72,8 @@ package body Launcher.Model is
             Requests.Append (Launcher.Icons.Icon_Request'(Index => I, Icon => M.Apps (I).Icon));
          end if;
       end loop;
-      Launcher.Icons.Start_Loading (Requests, Icon_Pixel_Size);
+      Launcher.Icons.Stop_Loading;
+      Launcher.Icons.Start_Loading (Requests, Size);
    end Start_Icon_Loading;
 
    procedure Take_Loaded_Icons

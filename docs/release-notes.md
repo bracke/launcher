@@ -11,6 +11,9 @@ All notable changes to the launcher are recorded here. The format follows
   Until now the icon column stayed empty there.
 
 ### Fixed
+- Icons are decoded at the size the rows draw them at the display's scale,
+  and again when the window moves to a display of a larger scale. They were
+  decoded at 48 pixels, so a 150% display stretched them to 70.
 - Text sits in the middle of its row in any font. On Windows (Consolas) it sat
   near the top of the search field and of every row.
 

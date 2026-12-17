@@ -22,10 +22,12 @@ package Launcher.Model is
    procedure Load (M : in out State);
 
    --  Start decoding the applications' icons in the background, most-used
-   --  (topmost) first.
+   --  (topmost) first. A run already going is stopped first.
    --
    --  @param M Launcher state (Load).
-   procedure Start_Icon_Loading (M : State);
+   --  @param Size The square size to decode them at: the size the rows draw
+   --  them at (Guikit.Command_Palette.Icon_Size), so none is stretched.
+   procedure Start_Icon_Loading (M : State; Size : Positive);
 
    --  Put every icon decoded since the last call in place: in M.Icons, and in
    --  the palette's row for its application (Commands' Ids).

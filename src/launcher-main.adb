@@ -53,6 +53,8 @@ procedure Launcher.Main is
    --  The scale drawn at, and the row height at it (framebuffer pixels).
    Scale       : Float := 1.0;
    Line_Height : Positive := Base_Line_Height;
+   --  The size the icons are being decoded at (Guikit.Command_Palette.Icon_Size).
+   Icons_Size  : Positive := 1;
 
    --  The window keeps its input in one ordered queue (Guikit.Input.Pending),
    --  which the main loop drains once per frame; its callbacks guard against
@@ -409,7 +411,7 @@ begin
          Changed   : Boolean;
       begin
          --  Every icon, before printing: the listing reports which were found.
-         Launcher.Model.Start_Icon_Loading (M);
+         Launcher.Model.Start_Icon_Loading (M, Guikit.Command_Palette.Icon_Size (Line_Height));
          Launcher.Icons.Wait_Until_Loaded;
          Launcher.Model.Take_Loaded_Icons (M, Palette, Changed);
          for I in M.Apps.First_Index .. M.Apps.Last_Index loop
@@ -451,11 +453,6 @@ begin
    Guikit.Command_Palette.Set_Folding (Palette, Launcher.Folding.Fold);
    Guikit.Command_Palette.Set_Commands (Palette, Launcher.Model.Commands (M));
 
-   --  The icons load in the background from here on -- while the window and
-   --  the Vulkan device come up, and after -- and the main loop puts each in
-   --  its row as it arrives, so the list is shown without waiting for them.
-   Launcher.Model.Start_Icon_Loading (M);
-
    --  Create the window.
    Glfw.Init;
    Guikit.Vulkan.Configure_Window_Hints;
@@ -484,6 +481,15 @@ begin
    if Follow_Scale (Handle, Text, Palette) then
       null;  --  the first frame is drawn at it in any case
    end if;
+
+   --  The icons load in the background from here on -- while the Vulkan
+   --  device comes up, and after -- and the main loop puts each in its row as
+   --  it arrives, so the list is shown without waiting for them. They are
+   --  decoded at the size the rows draw them at the display's scale, known
+   --  only once the window is open, so that a 150% display does not stretch
+   --  icons decoded for 100%.
+   Icons_Size := Guikit.Command_Palette.Icon_Size (Line_Height);
+   Launcher.Model.Start_Icon_Loading (M, Icons_Size);
    Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Focus);
    Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Char);
    Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Key);
@@ -599,6 +605,13 @@ begin
 
       if Follow_Scale (Handle, Text, Palette) then
          Handle.Mark_Dirty;
+         --  Moved to a display of a larger scale: the icons are decoded
+         --  again at the size its rows draw them at. A smaller one only
+         --  scales them down.
+         if Guikit.Command_Palette.Icon_Size (Line_Height) > Icons_Size then
+            Icons_Size := Guikit.Command_Palette.Icon_Size (Line_Height);
+            Launcher.Model.Start_Icon_Loading (M, Icons_Size);
+         end if;
       end if;
 
       --  Icons decoded since the last frame go into their rows.
