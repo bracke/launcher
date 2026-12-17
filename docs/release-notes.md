@@ -11,6 +11,9 @@ All notable changes to the launcher are recorded here. The format follows
   Until now the icon column stayed empty there.
 
 ### Fixed
+- On Windows the applications' icons no longer look larger than the text
+  beside them. The shell's icons fill their square edge to edge, so each is
+  now inset to the margin an icon theme's icons leave, a twelfth on each side.
 - Icons are decoded at the size the rows draw them at the display's scale,
   and again when the window moves to a display of a larger scale. They were
   decoded at 48 pixels, so a 150% display stretched them to 70.

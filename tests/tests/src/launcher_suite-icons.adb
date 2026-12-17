@@ -8,6 +8,9 @@ with AUnit.Test_Cases;
 
 with Guikit.Shared_Bytes;
 
+with Imagelib;
+
+with Launcher.Icon_Margins;
 with Launcher.Icons;
 
 --  Decodes a real PNG through imagelib on the loader task, so the test
@@ -24,6 +27,7 @@ package body Launcher_Suite.Icons is
 
    procedure Test_Background_Loading (T : in out AUnit.Test_Cases.Test_Case'Class);
    procedure Test_Idle_Loader (T : in out AUnit.Test_Cases.Test_Case'Class);
+   procedure Test_Margin (T : in out AUnit.Test_Cases.Test_Case'Class);
 
    --  A 1x1 RGBA PNG: one opaque green pixel.
    Green_Pixel : constant String :=
@@ -55,7 +59,71 @@ package body Launcher_Suite.Icons is
          "icons decoded in the background arrive in request order; a missing one never does");
       AUnit.Test_Cases.Registration.Register_Routine
         (T, Test_Idle_Loader'Access, "waiting for or stopping a loader with nothing to do returns at once");
+      AUnit.Test_Cases.Registration.Register_Routine
+        (T, Test_Margin'Access,
+         "an icon filling its square edge to edge is inset to a theme icon's margin; one with a margin is kept");
    end Register_Tests;
+
+   procedure Test_Margin (T : in out AUnit.Test_Cases.Test_Case'Class) is
+      pragma Unreferenced (T);
+      use type Imagelib.Byte;
+      use type Imagelib.Byte_Vectors.Vector;
+
+      --  A Side x Side picture, opaque inside the square Inset pixels in from
+      --  each edge and transparent around it.
+      function Square (Side, Inset : Natural) return Imagelib.Image is
+         Result : Imagelib.Image;
+      begin
+         Result.Width := Side;
+         Result.Height := Side;
+         for Y in 0 .. Side - 1 loop
+            for X in 0 .. Side - 1 loop
+               declare
+                  Inside : constant Boolean :=
+                    X >= Inset and then X < Side - Inset and then Y >= Inset and then Y < Side - Inset;
+               begin
+                  Result.Pixels.Append (200);
+                  Result.Pixels.Append (100);
+                  Result.Pixels.Append (50);
+                  Result.Pixels.Append ((if Inside then 255 else 0));
+               end;
+            end loop;
+         end loop;
+         return Result;
+      end Square;
+
+      --  The opaque pixels' bounding box.
+      procedure Visible (Picture : Imagelib.Image; Left, Top, Right, Bottom : out Natural) is
+      begin
+         Left := Picture.Width;
+         Top := Picture.Height;
+         Right := 0;
+         Bottom := 0;
+         for Y in 0 .. Picture.Height - 1 loop
+            for X in 0 .. Picture.Width - 1 loop
+               if Picture.Pixels.Element (4 * (Y * Picture.Width + X) + 3) > 16 then
+                  Left := Natural'Min (Left, X);
+                  Top := Natural'Min (Top, Y);
+                  Right := Natural'Max (Right, X + 1);
+                  Bottom := Natural'Max (Bottom, Y + 1);
+               end if;
+            end loop;
+         end loop;
+      end Visible;
+
+      Full   : constant Imagelib.Image := Launcher.Icon_Margins.With_Margin (Square (48, 0), 48);
+      Padded : constant Imagelib.Image := Square (48, 6);
+      Kept   : constant Imagelib.Image := Launcher.Icon_Margins.With_Margin (Padded, 48);
+      Left, Top, Right, Bottom : Natural;
+   begin
+      Assert (Full.Width = 48 and then Full.Height = 48, "an inset icon keeps its square");
+      Visible (Full, Left, Top, Right, Bottom);
+      Assert (Right - Left = 40 and then Bottom - Top = 40,
+              "an edge-to-edge icon's picture is five sixths of the square:"
+              & Left'Image & Top'Image & Right'Image & Bottom'Image);
+      Assert (Left = 4 and then Top = 4, "the inset picture is centred");
+      Assert (Kept.Width = 48 and then Kept.Pixels = Padded.Pixels, "an icon that has the margin is kept as it is");
+   end Test_Margin;
 
    procedure Test_Background_Loading (T : in out AUnit.Test_Cases.Test_Case'Class) is
       pragma Unreferenced (T);

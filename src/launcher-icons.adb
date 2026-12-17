@@ -2,6 +2,7 @@ with Ada.Containers;
 with Ada.Strings.Unbounded;
 
 with Guikit.Error_Log;
+with Launcher.Icon_Margins;
 with Launcher.Messages;
 with Hostkit.Fs;
 with Hostkit.Shell_Icons;
@@ -34,7 +35,8 @@ package body Launcher.Icons is
    end Decode;
 
    --  The icon the host's shell shows for File, fitted to Size x Size with
-   --  its aspect kept.
+   --  its aspect kept, its picture inset by the margin theme icons have
+   --  (Launcher.Icon_Margins).
    function Shell_Icon (File : String; Size : Positive) return Loaded_Icon is
       Width, Height : Natural;
       Pixels        : Hostkit.Shell_Icons.Byte_Vectors.Vector;
@@ -53,7 +55,7 @@ package body Launcher.Icons is
          Picture.Pixels.Replace_Element (I, Imagelib.Byte (Pixels.Element (I)));
       end loop;
       Imagelib.Fit (Width, Height, Size, Fit_W, Fit_H);
-      Picture := Imagelib.Scale (Picture, Fit_W, Fit_H);
+      Picture := Launcher.Icon_Margins.With_Margin (Imagelib.Scale (Picture, Fit_W, Fit_H), Size);
       Rgba.Set_Length (Picture.Pixels.Length);
       for I in 0 .. Natural (Picture.Pixels.Length) - 1 loop
          Rgba.Replace_Element (I + 1, Interfaces.Unsigned_8 (Picture.Pixels.Element (I)));
