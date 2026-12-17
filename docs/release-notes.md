@@ -11,6 +11,11 @@ All notable changes to the launcher are recorded here. The format follows
   Until now the icon column stayed empty there.
 
 ### Changed
+- The selected and the hovered row are quiet fills with the accent stripe,
+  as lists in files are, so the description under a name stays readable.
+- A name with no description under it sits in the middle of its row.
+- The placeholder no longer ends in an ellipsis, and the caret is not drawn
+  over its first letter.
 - Text is set tighter: a letter's cell is half the line height where it was
   three fifths, which spaced every label out like a terminal.
 
