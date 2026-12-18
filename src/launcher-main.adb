@@ -338,12 +338,14 @@ procedure Launcher.Main is
            Guikit.Vulkan.Readback_Region_Ink_Fraction (Vk, 2, FH / 4, 48, FH / 2);
          Have_Icon : constant Boolean := (for some Icon of M.Icons => Icon.Width > 0);
          Icons_Ok : constant Boolean := Icon_Ink > 0.001 or else not Have_Icon;
-         --  Right edge over the results: ink means the scrollbar. Required when
+         --  Right edge below the search box: ink means the scrollbar's thumb
+         --  (its track is the panel's own colour). The whole height is read,
+         --  since a list at its top has its thumb at the top. Required when
          --  the applications' rows are taller than the whole window, so they
          --  must overflow the visible rows and a thumb must be present.
          Scroll_Ink : constant Float :=
            Guikit.Vulkan.Readback_Region_Ink_Fraction
-             (Vk, (if FW > 14 then FW - 14 else 0), FH / 4, 14, FH / 2);
+             (Vk, (if FW > 14 then FW - 14 else 0), FH / 8, 14, FH - FH / 8);
          Overflows  : constant Boolean := Natural (M.Apps.Length) * Line_Height > FH;
          Scroll_Ok  : Boolean;
       begin
