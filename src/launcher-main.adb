@@ -72,6 +72,12 @@ procedure Launcher.Main is
 
    overriding procedure Focus_Changed (Object : not null access Launcher_Window; Focused : Boolean);
 
+   --  Draw the window when the window system asks for it. A resize by
+   --  dragging runs inside the wait for events on Windows and macOS, so the
+   --  loop draws nothing until the drag ends and the system stretches the
+   --  last frame meanwhile; drawing here keeps the content at its size.
+   overriding procedure Refresh (Object : not null access Launcher_Window);
+
    overriding procedure Focus_Changed (Object : not null access Launcher_Window; Focused : Boolean) is
    begin
       if Focused then
@@ -112,6 +118,9 @@ procedure Launcher.Main is
    Pending_Escape : Boolean := False;
    Pending_Enter  : Boolean := False;
    Pending_Click  : Boolean := False;
+   --  Whether the loop is inside its wait for events: the only time
+   --  Refresh may draw.
+   Waiting        : Boolean := False;
    Click_X        : Integer := -1;
    Click_Y        : Integer := -1;
 
@@ -305,6 +314,21 @@ procedure Launcher.Main is
    --  Headless render check: enable framebuffer readback, render a few frames of
    --  the full app list, and confirm the window, search box and results region
    --  each hold ink. Returns True when the frame rendered as expected.
+   overriding procedure Refresh (Object : not null access Launcher_Window) is
+      pragma Unreferenced (Object);
+   begin
+      if not Waiting then
+         return;
+      end if;
+      --  Not re-entered: drawing may itself pump the window system.
+      Waiting := False;
+      Draw_Frame (Handle, Vulkan, Text, Palette);
+      Waiting := True;
+   exception
+      when others =>
+         Waiting := True;
+   end Refresh;
+
    function Smoke_Passes
      (Win : Window_Access;
       Vk  : in out Guikit.Vulkan.Vulkan_Renderer;
@@ -493,6 +517,7 @@ begin
    Icons_Size := Guikit.Command_Palette.Icon_Size (Line_Height);
    Launcher.Model.Start_Icon_Loading (M, Icons_Size);
    Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Focus);
+   Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Refresh);
    Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Char);
    Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Key);
    Glfw.Windows.Enable_Callback (As_Window (Handle), Glfw.Windows.Callbacks.Mouse_Button);
@@ -545,8 +570,10 @@ begin
       --  promptly -- a long block let keystrokes lag when the event did not wake
       --  Wait_For_Events immediately (once we stop presenting, the compositor
       --  stops waking us, so the block was real).
+      Waiting := True;
       Guikit.Vulkan.Wait_For_Events (0.016);
       Guikit.Vulkan.Poll_Events;
+      Waiting := False;
       Serve_Screen_Reader (Handle, Palette);
 
       --  The input in the order it came: a Backspace typed between two
