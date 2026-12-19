@@ -105,7 +105,7 @@ jobs:
           # imagelib decodes the icons (PNG, SVG, XPM...) in Ada; jpeglib and
           # giflib are its codecs for those two formats.
           clone_at imagelib 16c8790712b80791933fd35c95baea2fe5235ccc
-          clone_at jpeglib e3d6dbbed6d45b9a0328e9d40a33081fb6baa409
+          clone_at jpeglib a638a0b0fa05e24722929de71c52635f0bdd1e12
           clone_at giflib 7dd79761a619c719c89c622e2d913cd95ddd8231
           clone_at cryptolib 2e5c415f65fd49c2a496c97813740fa9b83e02fa
           clone_at regexp f660333a314f3c610bb255478ac86656e2fd0c4c
