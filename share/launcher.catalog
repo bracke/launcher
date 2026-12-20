@@ -63,7 +63,7 @@ da.log.font_folders = "Systemets skrifttypemapper kunne ikke læses"
 da.log.icons_stopped = "Indlæsning af ikoner stoppede"
 da.log.stopped = "launcher stoppede"
 
-de.palette.placeholder = "Tippen, um Anwendungen zu suchen"
+de.palette.placeholder = "Tippe, um Anwendungen zu suchen"
 de.palette.empty = "Keine passenden Anwendungen"
 de.palette.results = "Anwendungen"
 de.diagnostic.start_menu.unreadable = "Ein Startmenü-Ordner konnte nicht gelesen werden; die Anwendungen darin werden nicht aufgeführt."
