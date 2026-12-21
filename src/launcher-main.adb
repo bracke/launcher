@@ -14,6 +14,7 @@ with Glfw.Windows.Content_Scale;
 with Glfw.Windows.Full_Screen;
 with Glfw.Windows.Native;
 
+with Guikit.Settings_File;
 with Guikit.Settings_Panel;
 with Guikit.Font_Setting;
 with Guikit.Accessibility;
@@ -32,7 +33,6 @@ with Guikit.Vulkan;
 with Hostkit.Console;
 with Hostkit.Fs;
 
-with Launcher.Settings;
 with Launcher.Applications;
 with Launcher.Folding;
 with Launcher.Fonts;
@@ -144,7 +144,9 @@ procedure Launcher.Main is
    --  The settings window: Ctrl+comma shows it in the launcher's window in
    --  place of the list (a second window would take the focus, and a
    --  launcher goes away when it loses it), Escape goes back.
-   Settings      : Launcher.Settings.Settings_Model := Launcher.Settings.Load;
+   --  The font chosen ("" for automatic), kept with Guikit.Settings_File.
+   Font_Choice   : Unbounded_String :=
+     To_Unbounded_String (Guikit.Settings_File.Value ("launcher", Guikit.Font_Setting.Key));
    Settings_Open : Boolean := False;
    Panel         : Guikit.Settings_Panel.Panel;
 
@@ -169,7 +171,7 @@ procedure Launcher.Main is
             others => <>));
       Fields.Append
         (Guikit.Font_Setting.Field
-           (Chosen    => To_String (Settings.Font_Path),
+           (Chosen    => To_String (Font_Choice),
             Label     => Launcher.Messages.Text ("settings.font"),
             Automatic => Launcher.Messages.Text ("settings.font.automatic"),
             Help      => Launcher.Messages.Text ("settings.help.font")));
@@ -203,7 +205,7 @@ procedure Launcher.Main is
    --  text with.
    function Load_Fonts (Txt : in out Guikit.Text.Renderer) return Boolean is
       Primary : constant String :=
-        Guikit.Font_Setting.Font_For (To_String (Settings.Font_Path), Launcher.Fonts.Primary);
+        Guikit.Font_Setting.Font_For (To_String (Font_Choice), Launcher.Fonts.Primary);
    begin
       if Primary = "" then
          return False;
@@ -285,8 +287,8 @@ procedure Launcher.Main is
          return;
       end if;
       if To_String (Change.Key) = Guikit.Font_Setting.Key then
-         Settings.Font_Path := Change.Value;
-         Launcher.Settings.Save (Settings);
+         Font_Choice := Change.Value;
+         Guikit.Settings_File.Set ("launcher", Guikit.Font_Setting.Key, To_String (Font_Choice));
          Loaded := Load_Fonts (Text);
          pragma Unreferenced (Loaded);
       end if;
