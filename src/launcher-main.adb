@@ -11,6 +11,7 @@ with Glfw.Input.Mouse;
 with Glfw.Windows;
 with Glfw.Windows.Clipboard;
 with Glfw.Windows.Content_Scale;
+with Glfw.Windows.Full_Screen;
 with Glfw.Windows.Native;
 
 with Guikit.Accessibility;
@@ -68,6 +69,8 @@ procedure Launcher.Main is
    type Launcher_Window is new Guikit.Input.Pending.Pending_Window with record
       Had_Focus  : Boolean := False;
       Lost_Focus : Boolean := False;
+      --  Where the window was before F11 made it full screen.
+      Windowed   : Glfw.Windows.Full_Screen.Windowed_Place;
    end record;
 
    overriding procedure Focus_Changed (Object : not null access Launcher_Window; Focused : Boolean);
@@ -602,7 +605,16 @@ begin
                      Shift_Only : constant Guikit.Input.Modifier_Set :=
                        [Guikit.Input.Shift_Key => True, others => False];
                   begin
-                     if Item.Key = Glfw.Input.Keys.Escape then
+                     if Key = Guikit.Input.Key_F11 and then Modifiers = Guikit.Input.No_Modifiers then
+                        --  F11 shows the window over the whole screen, and again brings it back.
+                        if not Item.Repeat then
+                           if Glfw.Windows.Full_Screen.Is_Full_Screen (As_Window (Handle)) then
+                              Glfw.Windows.Full_Screen.Leave (As_Window (Handle), Handle.Windowed);
+                           else
+                              Glfw.Windows.Full_Screen.Enter (As_Window (Handle), Handle.Windowed);
+                           end if;
+                        end if;
+                     elsif Item.Key = Glfw.Input.Keys.Escape then
                         Pending_Escape := True;
                      elsif Item.Key = Glfw.Input.Keys.Enter or else Item.Key = Glfw.Input.Keys.Numpad_Enter then
                         Pending_Enter := True;

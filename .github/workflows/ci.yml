@@ -92,23 +92,23 @@ jobs:
           }
           clone_at project_tools f52d6857c2fb7da97329105a1d34769b1e479d25
           clone_at i18n 21d4d191f1d90a16248b71dfc54b4384502cf658
-          clone_at messages 23a25ad82d56797fb12465698995e39b67219063
+          clone_at messages 6d092f9590c6b0cb0d7704ce20c33b3ac76b8d14
           # guikit's localization brings humanize.
           clone_at humanize 60c99ebd3d4080e92b8455fba47adc9c50f19fc3
-          clone_at textrender cf5f4ee1d752e235c55f28d217fc7dc71c716804
-          clone_at guikit 0103028fad63e3b58d5c2809654aadba72454e65
+          clone_at textrender d59165ce9717f9fec090cfd794e8394f94b75276
+          clone_at guikit fcc40efb552dc6bef77c61f5e15c0b3a09864332
           # The a11y crate (repository a11ykit), pinned by alire.toml: guikit
           # publishes its frames to the screen reader through it.
           clone_at a11ykit 672e18b2628217574298bb9f086d9dbaf3afe22d
-          clone_at hostkit b673d352eb08c9acfc785f4f8e9e54359c173395
-          clone_at zlib e2a66961dc1ebb9d90433160a43f78f52f8db9e1
+          clone_at hostkit c614f1349b281339ff1e03a34110aa87c725ddea
+          clone_at zlib 05c623af59fab193e552496f0bffb1df36e34b3c
           # imagelib decodes the icons (PNG, SVG, XPM...) in Ada; jpeglib and
           # giflib are its codecs for those two formats.
-          clone_at imagelib 16c8790712b80791933fd35c95baea2fe5235ccc
-          clone_at jpeglib a638a0b0fa05e24722929de71c52635f0bdd1e12
+          clone_at imagelib 093a9905ebf4715c667a6170952cfbd8c7c768c5
+          clone_at jpeglib 9d80be43fdd5348f83acfa5433b8f545744c119b
           clone_at giflib 7dd79761a619c719c89c622e2d913cd95ddd8231
           clone_at cryptolib 2e5c415f65fd49c2a496c97813740fa9b83e02fa
-          clone_at regexp f660333a314f3c610bb255478ac86656e2fd0c4c
+          clone_at regexp dd03e51f57db0c639f07ec55b15554b95eae17e5
           clone_at httpclient 4a6847ee9ba01888d945bb77274cbf5bb536cd13
           clone_at ssllib b1637fa14a30ab60b7ef6800533a88aed5a549bf
           clone_at truststores 90ce36a625ce8687685e0bf98ce279ee0f39c697
