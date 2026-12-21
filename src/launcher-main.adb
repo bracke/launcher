@@ -14,6 +14,8 @@ with Glfw.Windows.Content_Scale;
 with Glfw.Windows.Full_Screen;
 with Glfw.Windows.Native;
 
+with Guikit.Settings_Panel;
+with Guikit.Font_Setting;
 with Guikit.Accessibility;
 with Guikit.Accessibility.Session;
 with Guikit.Command_Palette;
@@ -30,6 +32,7 @@ with Guikit.Vulkan;
 with Hostkit.Console;
 with Hostkit.Fs;
 
+with Launcher.Settings;
 with Launcher.Applications;
 with Launcher.Folding;
 with Launcher.Fonts;
@@ -138,6 +141,49 @@ procedure Launcher.Main is
    Showing_Failure : Boolean := False;
    Failure_Text    : Unbounded_String;
 
+   --  The settings window: Ctrl+comma shows it in the launcher's window in
+   --  place of the list (a second window would take the focus, and a
+   --  launcher goes away when it loses it), Escape goes back.
+   Settings      : Launcher.Settings.Settings_Model := Launcher.Settings.Load;
+   Settings_Open : Boolean := False;
+   Panel         : Guikit.Settings_Panel.Panel;
+
+   --  Fill the settings panel from Settings, keeping its focus.
+   procedure Fill_Settings_Panel is
+      Fields : Guikit.Settings_Panel.Field_Vectors.Vector;
+   begin
+      Guikit.Settings_Panel.Set_Configuration
+        (Panel,
+         (Line_Height     => Line_Height,
+          Title           => To_Unbounded_String (Launcher.Messages.Text ("settings.title")),
+          Status          => To_Unbounded_String (""),
+          Status_Is_Error => False,
+          Switch_Tooltip  => To_Unbounded_String (""),
+          Close_Label     => To_Unbounded_String (Launcher.Messages.Text ("settings.close")),
+          Bare            => False));
+      Fields.Append
+        (Guikit.Settings_Panel.Field'
+           (Key    => To_Unbounded_String ("appearance"),
+            Label  => To_Unbounded_String (Launcher.Messages.Text ("settings.section.appearance")),
+            Kind   => Guikit.Settings_Panel.Section,
+            others => <>));
+      Fields.Append
+        (Guikit.Font_Setting.Field
+           (Chosen    => To_String (Settings.Font_Path),
+            Label     => Launcher.Messages.Text ("settings.font"),
+            Automatic => Launcher.Messages.Text ("settings.font.automatic"),
+            Help      => Launcher.Messages.Text ("settings.help.font")));
+      declare
+         Focus : constant String := Guikit.Settings_Panel.Focused_Key (Panel);
+      begin
+         Guikit.Settings_Panel.Set_Fields (Panel, Fields);
+         for Step in 1 .. Natural (Fields.Length) loop
+            exit when Focus = "" or else Guikit.Settings_Panel.Focused_Key (Panel) = Focus;
+            Guikit.Settings_Panel.Move_Focus (Panel, 1);
+         end loop;
+      end;
+   end Fill_Settings_Panel;
+
    procedure Configure (Pal : in out Guikit.Command_Palette.Palette; Title : String := "") is
    begin
       Launcher.View.Configure (Pal, Line_Height, Title);
@@ -156,7 +202,8 @@ procedure Launcher.Main is
    --  Load the fonts at Line_Height. False when there is no font to draw
    --  text with.
    function Load_Fonts (Txt : in out Guikit.Text.Renderer) return Boolean is
-      Primary : constant String := Launcher.Fonts.Primary;
+      Primary : constant String :=
+        Guikit.Font_Setting.Font_For (To_String (Settings.Font_Path), Launcher.Fonts.Primary);
    begin
       if Primary = "" then
          return False;
@@ -227,6 +274,25 @@ procedure Launcher.Main is
    end To_Frame;
 
    --  The next key or character takes a failed launch's message away.
+   --  Carry out the settings panel's change: saved at once, and a new font
+   --  loaded, so the window shows it straight away.
+   procedure Apply_Settings_Change is
+      use type Guikit.Settings_Panel.Change_Kind;
+      Change : constant Guikit.Settings_Panel.Change := Guikit.Settings_Panel.Take_Change (Panel);
+      Loaded : Boolean;
+   begin
+      if Change.Kind /= Guikit.Settings_Panel.Value_Changed then
+         return;
+      end if;
+      if To_String (Change.Key) = Guikit.Font_Setting.Key then
+         Settings.Font_Path := Change.Value;
+         Launcher.Settings.Save (Settings);
+         Loaded := Load_Fonts (Text);
+         pragma Unreferenced (Loaded);
+      end if;
+      Fill_Settings_Panel;
+   end Apply_Settings_Change;
+
    procedure Clear_Failure is
    begin
       if Showing_Failure then
@@ -287,21 +353,38 @@ procedure Launcher.Main is
          Glyphs  : Guikit.Draw.Text_Render_Result;
          Batch   : Guikit.Vulkan.Submission_Batch;
       begin
-         Guikit.Command_Palette.Build_Frame
-           (P             => Pal,
-            Region_X      => 0,
-            Region_Y      => 0,
-            Region_Width  => Natural (Frame_W),
-            Region_Height => Natural (Frame_H),
-            Clip_Width    => Natural (Frame_W),
-            Clip_Height   => Natural (Frame_H),
-            Focused       => True,
-            Hover_X       => To_Frame (Win, Win.Mouse_X),
-            Hover_Y       => To_Frame (Win, Win.Mouse_Y),
-            Rectangles    => Rects,
-            Text          => Texts,
-            Icons         => Icons,
-            Accessibility => Nodes);
+         if Settings_Open then
+            Guikit.Settings_Panel.Build_Frame
+              (P             => Panel,
+               Region_X      => 0,
+               Region_Y      => 0,
+               Region_Width  => Natural (Frame_W),
+               Region_Height => Natural (Frame_H),
+               Clip_Width    => Natural (Frame_W),
+               Clip_Height   => Natural (Frame_H),
+               Focused       => True,
+               Hover_X       => To_Frame (Win, Win.Mouse_X),
+               Hover_Y       => To_Frame (Win, Win.Mouse_Y),
+               Rectangles    => Rects,
+               Text          => Texts,
+               Accessibility => Nodes);
+         else
+            Guikit.Command_Palette.Build_Frame
+              (P             => Pal,
+               Region_X      => 0,
+               Region_Y      => 0,
+               Region_Width  => Natural (Frame_W),
+               Region_Height => Natural (Frame_H),
+               Clip_Width    => Natural (Frame_W),
+               Clip_Height   => Natural (Frame_H),
+               Focused       => True,
+               Hover_X       => To_Frame (Win, Win.Mouse_X),
+               Hover_Y       => To_Frame (Win, Win.Mouse_Y),
+               Rectangles    => Rects,
+               Text          => Texts,
+               Icons         => Icons,
+               Accessibility => Nodes);
+         end if;
          --  What the frame shows, for the screen reader: the palette's own
          --  nodes (Launcher.View says which).
          Guikit.Accessibility.Session.Publish (Window_Id, Nodes);
@@ -592,8 +675,10 @@ begin
             exit when not Taken;
             case Item.Kind is
                when Guikit.Input.Pending.Character_Input =>
-                  Clear_Failure;
-                  Guikit.Command_Palette.Insert (Palette, Guikit.Utf8.Encode (Item.Code));
+                  if not Settings_Open then
+                     Clear_Failure;
+                     Guikit.Command_Palette.Insert (Palette, Guikit.Utf8.Encode (Item.Code));
+                  end if;
                when Guikit.Input.Pending.Key_Input =>
                   Clear_Failure;
                   declare
@@ -614,6 +699,20 @@ begin
                               Glfw.Windows.Full_Screen.Enter (As_Window (Handle), Handle.Windowed);
                            end if;
                         end if;
+                     elsif Key = Guikit.Input.Key_Comma and then Guikit.Input.Control_Only (Modifiers) then
+                        --  Ctrl+comma shows the settings, and again the list.
+                        Settings_Open := not Settings_Open;
+                        if Settings_Open then
+                           Fill_Settings_Panel;
+                        end if;
+                        Handle.Mark_Dirty;
+                     elsif Settings_Open then
+                        if Item.Key = Glfw.Input.Keys.Escape then
+                           Settings_Open := False;
+                        elsif Guikit.Settings_Panel.Handle_Key (Panel, Key, Modifiers) then
+                           Apply_Settings_Change;
+                        end if;
+                        Handle.Mark_Dirty;
                      elsif Item.Key = Glfw.Input.Keys.Escape then
                         Pending_Escape := True;
                      elsif Item.Key = Glfw.Input.Keys.Enter or else Item.Key = Glfw.Input.Keys.Numpad_Enter then
@@ -636,7 +735,12 @@ begin
                   end if;
                when Guikit.Input.Pending.Scroll_Input =>
                   --  Wheel: scroll up moves the selection up, down moves it down.
-                  Guikit.Command_Palette.Move_Selection (Palette, -Item.Notches);
+                  if Settings_Open then
+                     Guikit.Settings_Panel.Scroll (Panel, -Item.Notches);
+                     Handle.Mark_Dirty;
+                  else
+                     Guikit.Command_Palette.Move_Selection (Palette, -Item.Notches);
+                  end if;
             end case;
          end loop;
       end;
@@ -646,6 +750,9 @@ begin
 
       if Follow_Scale (Handle, Text, Palette) then
          Handle.Mark_Dirty;
+         if Settings_Open then
+            Fill_Settings_Panel;
+         end if;
          --  Moved to a display of a larger scale: the icons are decoded
          --  again at the size its rows draw them at. A smaller one only
          --  scales them down.
@@ -697,7 +804,22 @@ begin
 
          if Pending_Click then
             Pending_Click := False;
-            if Guikit.Command_Palette.Click (Palette, Click_X, Click_Y) then
+            if Settings_Open then
+               declare
+                  Close : constant Guikit.Layout.Close_Button_Layout :=
+                    Guikit.Layout.Panel_Close_Button (0, 0, Natural (Frame_W), Natural (Frame_H), Line_Height);
+               begin
+                  if Close.Visible
+                    and then Click_X in Close.X .. Close.X + Close.Width
+                    and then Click_Y in Close.Y .. Close.Y + Close.Height
+                  then
+                     Settings_Open := False;
+                  elsif Guikit.Settings_Panel.Click (Panel, Click_X, Click_Y) then
+                     Apply_Settings_Change;
+                  end if;
+               end;
+               Handle.Mark_Dirty;
+            elsif Guikit.Command_Palette.Click (Palette, Click_X, Click_Y) then
                Pending_Enter := True;
             end if;
          end if;

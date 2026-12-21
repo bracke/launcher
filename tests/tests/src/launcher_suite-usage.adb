@@ -8,6 +8,9 @@ with AUnit.Test_Cases;
 with Hostkit.Environment;
 with Hostkit.Fs;
 
+with Ada.Strings.Unbounded;
+
+with Launcher.Settings;
 with Launcher.Usage;
 
 --  Exercises Launcher.Usage against a throwaway XDG_STATE_HOME: launch counts
@@ -27,6 +30,7 @@ package body Launcher_Suite.Usage is
    procedure Test_Name_Counts_Carry_Over (T : in out AUnit.Test_Cases.Test_Case'Class);
    procedure Test_Two_Launchers (T : in out AUnit.Test_Cases.Test_Case'Class);
    procedure Test_Keys_Are_Escaped (T : in out AUnit.Test_Cases.Test_Case'Class);
+   procedure Test_Settings_Persist (T : in out AUnit.Test_Cases.Test_Case'Class);
 
    overriding function Name (T : Usage_Test_Case) return AUnit.Message_String is
       pragma Unreferenced (T);
@@ -46,6 +50,8 @@ package body Launcher_Suite.Usage is
         (T, Test_Two_Launchers'Access, "two launchers' launches are both counted, neither overwrites the other");
       AUnit.Test_Cases.Registration.Register_Routine
         (T, Test_Keys_Are_Escaped'Access, "an id holding a tab, a line end or a percent sign keeps its own line");
+      AUnit.Test_Cases.Registration.Register_Routine
+        (T, Test_Settings_Persist'Access, "the font setting is saved and read back; a file without it is automatic");
    end Register_Tests;
 
    --  Run Body with XDG_STATE_HOME pointing at a fresh temporary folder, then
@@ -245,5 +251,50 @@ package body Launcher_Suite.Usage is
       Result.Add_Test (AUnit.Test_Cases.Test_Case_Access'(new Usage_Test_Case));
       return Result;
    end Suite;
+
+   --  The settings, against a throwaway XDG_CONFIG_HOME (Linux; elsewhere
+   --  the host's own folder is used, so the test reads only what it wrote).
+   procedure Test_Settings_Persist (T : in out AUnit.Test_Cases.Test_Case'Class) is
+      pragma Unreferenced (T);
+      use Ada.Strings.Unbounded;
+      Had_Old : Boolean;
+      Old     : constant String := Hostkit.Environment.Value ("XDG_CONFIG_HOME", Had_Old);
+      Base    : constant String := Hostkit.Fs.Create_Temporary_Directory ("launcher-settings-test");
+
+      procedure Restore is
+         Ignore : Hostkit.Fs.Delete_Tree_Outcome;
+      begin
+         if Had_Old then
+            Hostkit.Environment.Set ("XDG_CONFIG_HOME", Old);
+         else
+            Hostkit.Environment.Clear ("XDG_CONFIG_HOME");
+         end if;
+         if Base /= "" then
+            Ignore := Hostkit.Fs.Delete_Tree_No_Follow (Base);
+         end if;
+      end Restore;
+   begin
+      Assert (Base /= "", "a temporary configuration folder was made");
+      Hostkit.Environment.Set ("XDG_CONFIG_HOME", Base);
+      Assert (Length (Launcher.Settings.Parse ("other=1" & ASCII.LF).Font_Path) = 0,
+              "a file without the font is automatic");
+      Assert (To_String (Launcher.Settings.Parse ("font=/f/My Mono.ttc#1" & ASCII.CR & ASCII.LF).Font_Path)
+              = "/f/My Mono.ttc#1", "a font line is read, blank and face included");
+      if Hostkit.Fs.Config_Directory = Base then
+         declare
+            Chosen : constant Launcher.Settings.Settings_Model :=
+              (Font_Path => To_Unbounded_String ("/f/My Mono.ttc#1"));
+         begin
+            Launcher.Settings.Save (Chosen);
+            Assert (To_String (Launcher.Settings.Load.Font_Path) = "/f/My Mono.ttc#1",
+                    "a saved font is read back");
+         end;
+      end if;
+      Restore;
+   exception
+      when others =>
+         Restore;
+         raise;
+   end Test_Settings_Persist;
 
 end Launcher_Suite.Usage;
