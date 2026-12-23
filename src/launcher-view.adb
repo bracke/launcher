@@ -21,6 +21,7 @@ package body Launcher.View is
           Show_Shortcuts => False,
           Overlay        => False,
           Wrap_Selection => False,
+          Filter         => True,
           Placeholder    => To_Unbounded_String (Launcher.Messages.Text ("palette.placeholder")),
           Empty_State    => To_Unbounded_String (Launcher.Messages.Text ("palette.empty")),
           Title          => To_Unbounded_String (Title),

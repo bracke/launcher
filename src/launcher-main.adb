@@ -312,16 +312,25 @@ procedure Launcher.Main is
       Guikit.Accessibility.Session.Set_Active
         (if Glfw.Windows.Focused (As_Window (Win)) then Window_Id else Guikit.Accessibility.No_Window);
       while Guikit.Accessibility.Session.Next_Request (Window, Item) loop
-         declare
-            Outcome : constant Launcher.View.Request_Outcome := Launcher.View.Perform (Pal, Item);
-         begin
-            if Outcome /= Launcher.View.No_Outcome then
+         if Settings_Open then
+            if Guikit.Settings_Panel.Click
+              (Panel, Guikit.Accessibility.Centre_X (Item), Guikit.Accessibility.Centre_Y (Item))
+            then
+               Apply_Settings_Change;
                Win.Mark_Dirty;
             end if;
-            if Outcome = Launcher.View.Launch then
-               Pending_Enter := True;
-            end if;
-         end;
+         else
+            declare
+               Outcome : constant Launcher.View.Request_Outcome := Launcher.View.Perform (Pal, Item);
+            begin
+               if Outcome /= Launcher.View.No_Outcome then
+                  Win.Mark_Dirty;
+               end if;
+               if Outcome = Launcher.View.Launch then
+                  Pending_Enter := True;
+               end if;
+            end;
+         end if;
       end loop;
    end Serve_Screen_Reader;
 
@@ -677,7 +686,11 @@ begin
             exit when not Taken;
             case Item.Kind is
                when Guikit.Input.Pending.Character_Input =>
-                  if not Settings_Open then
+                  if Settings_Open then
+                     --  A letter for the font list, when it is open.
+                     Guikit.Settings_Panel.Type_Text (Panel, Guikit.Utf8.Encode (Item.Code));
+                     Handle.Mark_Dirty;
+                  else
                      Clear_Failure;
                      Guikit.Command_Palette.Insert (Palette, Guikit.Utf8.Encode (Item.Code));
                   end if;
@@ -709,7 +722,9 @@ begin
                         end if;
                         Handle.Mark_Dirty;
                      elsif Settings_Open then
-                        if Item.Key = Glfw.Input.Keys.Escape then
+                        if Item.Key = Glfw.Input.Keys.Escape
+                          and then not Guikit.Settings_Panel.List_Is_Open (Panel)
+                        then
                            Settings_Open := False;
                         elsif Guikit.Settings_Panel.Handle_Key (Panel, Key, Modifiers) then
                            Apply_Settings_Change;
@@ -811,7 +826,7 @@ begin
                   Close : constant Guikit.Layout.Close_Button_Layout :=
                     Guikit.Layout.Panel_Close_Button (0, 0, Natural (Frame_W), Natural (Frame_H), Line_Height);
                begin
-                  if Close.Visible
+                  if Close.Visible and then not Guikit.Settings_Panel.List_Is_Open (Panel)
                     and then Click_X in Close.X .. Close.X + Close.Width
                     and then Click_Y in Close.Y .. Close.Y + Close.Height
                   then
